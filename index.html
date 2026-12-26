@@ -102,10 +102,19 @@
                     </form>
                 </div>
 
-                <!-- Personal Summary Card -->
-                <div id="personal-summary" class="bg-indigo-950/60 border border-indigo-500/30 p-4 rounded-3xl hidden backdrop-blur-md">
+                <!-- Personal Summary + PIN Change Card -->
+                <div id="personal-summary" class="bg-indigo-950/60 border border-indigo-500/30 p-4 rounded-3xl hidden backdrop-blur-md space-y-4">
                     <h4 class="font-bold text-xs text-indigo-300 mb-2">طلبي المحفوظ لهذا اليوم:</h4>
                     <div id="saved-order-details" class="text-xs text-slate-300 space-y-1"></div>
+
+                    <!-- PIN Change Section -->
+                    <div class="bg-slate-800/60 border border-slate-700/60 p-3 rounded-xl">
+                        <div class="font-bold text-xs text-indigo-300 mb-2">🔐 تغيير رقمي السري (PIN):</div>
+                        <div class="flex gap-2">
+                            <input type="password" id="emp-new-pin" class="flex-1 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2" placeholder="الرقم السري الجديد">
+                            <button type="button" onclick="saveEmployeePIN()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold">تغيير</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -145,15 +154,39 @@
                         </div>
                     </div>
 
-                    <!-- 3. User Roles & Admin Management -->
+                    <!-- 3. Add New Employee -->
                     <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-xs text-indigo-200">👥 إدارة الموظفين وصلاحيات الأدامن:</div>
-                        <div id="users-roles-list" class="space-y-2 max-h-48 overflow-y-auto">
+                        <div class="font-bold text-xs text-indigo-200">➕ إضافة موظف جديد للنظام:</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">الاسم</label>
+                                <input type="text" id="new-emp-name" class="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5" placeholder="مثال: محمد علي">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">الهاتف</label>
+                                <input type="tel" id="new-emp-phone" class="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5" placeholder="010xxxxxxxx">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">رقم سري (PIN)</label>
+                                <input type="password" id="new-emp-pin" class="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5" placeholder="مثال: 1234">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">أدمن؟</label>
+                                <input type="checkbox" id="new-emp-isadmin" class="w-4 h-4 text-emerald-600 rounded bg-slate-900 border-slate-700 focus:ring-emerald-500">
+                            </div>
+                        </div>
+                        <button type="button" onclick="addNewEmployee()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-xl text-xs font-bold shadow-sm">إضافة الموظف</button>
+                    </div>
+
+                    <!-- 4. User List with PIN Management -->
+                    <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-xs text-indigo-200 mb-2">👥 إدارة الموظفين (عرض / تعديل كود سري / حذف):</div>
+                        <div id="users-roles-list" class="space-y-2 max-h-64 overflow-y-auto">
                             <!-- Populated via JS -->
                         </div>
                     </div>
 
-                    <!-- 4. Manage Menu Items -->
+                    <!-- 5. Manage Menu Items -->
                     <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
                         <div class="flex justify-between items-center mb-1">
                             <span class="font-bold text-xs text-indigo-200">🍔 إدارة أصناف وتعديل الفطار:</span>
@@ -164,7 +197,7 @@
                         </div>
                     </div>
 
-                    <!-- 5. WhatsApp Fun Reminder Button -->
+                    <!-- 6. WhatsApp Fun Reminder Button -->
                     <div class="bg-slate-800/60 border border-emerald-500/40 p-3.5 rounded-2xl space-y-2">
                         <div class="font-bold text-xs text-emerald-200">📲 تذكير واتساب للموظفين:</div>
                         <button type="button" onclick="sendWhatsAppReminder()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2">
@@ -229,18 +262,12 @@
     </footer>
 
     <script>
-        // --- NOTIFICATION PERMISSION & SERVICE WORKER ---
+        // --- NOTIFICATION PERMISSION ---
         let notificationPermissionGranted = false;
 
         async function requestNotificationPermission() {
-            if (!('Notification' in window)) {
-                console.log('This browser does not support notifications');
-                return;
-            }
-            if (Notification.permission === 'granted') {
-                notificationPermissionGranted = true;
-                return;
-            }
+            if (!('Notification' in window)) return;
+            if (Notification.permission === 'granted') { notificationPermissionGranted = true; return; }
             if (Notification.permission !== 'denied') {
                 const permission = await Notification.requestPermission();
                 notificationPermissionGranted = permission === 'granted';
@@ -249,29 +276,21 @@
 
         function showOrderWindowNotification() {
             if (!notificationPermissionGranted) return;
-            // Avoid duplicate notifications same day
             const today = new Date().toDateString();
             const lastNotified = localStorage.getItem('keromina_last_notify');
             if (lastNotified === today) return;
-
             const title = '☕ ياwehr! حان وقت طلب الفطار';
             const body = `باب طلب الفطار مفتوح من ${state.timeStart} حتى ${state.timeEnd} في تطبيق كيرومينا. كل واحد يطلب فطوره قبل ما الباب يقفل! 🍳🥪`;
-            
             try {
                 new Notification(title, {
-                    body: body,
-                    icon: 'https://img.icons8.com/color/96/cafe.png',
-                    badge: 'https://img.icons8.com/color/48/cafe.png',
-                    tag: 'breakfast-notify',
-                    requireInteraction: false
+                    body, icon: 'https://img.icons8.com/color/96/cafe.png',
+                    badge: 'https://img.icons8.com/color/48/cafe.png', tag: 'breakfast-notify'
                 });
                 localStorage.setItem('keromina_last_notify', today);
-            } catch (e) {
-                console.log('Notification error:', e);
-            }
+            } catch (e) {}
         }
 
-        // --- INITIAL DATA & STATE ---
+        // --- STATE ---
         const DEFAULT_MENU = [
             { id: '1', name: 'كيس فول كبير', price: 15, note: '' },
             { id: '2', name: 'كيس فول صغير', price: 10, note: '' },
@@ -287,6 +306,7 @@
             currentUser: JSON.parse(localStorage.getItem('keromina_user')) || null,
             menu: JSON.parse(localStorage.getItem('keromina_menu')) || DEFAULT_MENU,
             orders: JSON.parse(localStorage.getItem('keromina_orders')) || {},
+            users: JSON.parse(localStorage.getItem('keromina_users')) || [],
             masterPIN: localStorage.getItem('keromina_master_pin') || '1234',
             adminPhones: JSON.parse(localStorage.getItem('keromina_admin_phones')) || [],
             timeStart: localStorage.getItem('keromina_time_start') || '07:00',
@@ -306,20 +326,17 @@
             const pin = document.getElementById('auth-pin').value.trim();
             if(!name || !phone || !pin) return;
 
-            let registeredUsers = JSON.parse(localStorage.getItem('keromina_users_list')) || [];
-            let existingUser = registeredUsers.find(u => u.phone === phone);
-
+            let existingUser = state.users.find(u => u.phone === phone);
             if (!existingUser) {
-                registeredUsers.push({ name, phone, pin });
-                localStorage.setItem('keromina_users_list', JSON.stringify(registeredUsers));
+                state.users.push({ name, phone, pin });
             } else {
                 if (existingUser.pin !== pin) {
                     alert('الرقم السري غير صحيح!');
                     return;
                 }
                 existingUser.name = name;
-                localStorage.setItem('keromina_users_list', JSON.stringify(registeredUsers));
             }
+            localStorage.setItem('keromina_users', JSON.stringify(state.users));
 
             const isAdmin = state.adminPhones.includes(phone);
             state.currentUser = { name, phone, isMasterAdmin: false, isAdmin: isAdmin };
@@ -369,27 +386,18 @@
             renderPersonalOrder();
             renderDashboardPermissions();
 
-            // Check if order window is open and show notification once
-            setTimeout(() => {
-                checkAndNotifyOrderWindow();
-            }, 1000);
+            setTimeout(() => { checkAndNotifyOrderWindow(); }, 1000);
         }
 
         function checkAndNotifyOrderWindow() {
             const now = new Date();
             const dayOfWeek = now.getDay();
-            const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
-            if (isWeekend) return;
-
-            const hours = now.getHours();
-            const minutes = now.getMinutes();
+            if (dayOfWeek === 5 || dayOfWeek === 6) return;
+            const hours = now.getHours(), minutes = now.getMinutes();
             const currMin = hours * 60 + minutes;
             const startMin = timeToMinutes(state.timeStart);
             const endMin = timeToMinutes(state.timeEnd);
-
-            if (currMin >= startMin && currMin <= endMin) {
-                showOrderWindowNotification();
-            }
+            if (currMin >= startMin && currMin <= endMin) showOrderWindowNotification();
         }
 
         window.switchTab = function(tab) {
@@ -434,13 +442,10 @@
             if(adminDateBadge) adminDateBadge.textContent = dateStr;
 
             const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
-
-            const hours = now.getHours();
-            const minutes = now.getMinutes();
+            const hours = now.getHours(), minutes = now.getMinutes();
             const currMin = hours * 60 + minutes;
             const startMin = timeToMinutes(state.timeStart);
             const endMin = timeToMinutes(state.timeEnd);
-
             const isTimeWindowOpen = currMin >= startMin && currMin <= endMin;
 
             if (isWeekend) {
@@ -554,11 +559,21 @@
             details.innerHTML = html;
         }
 
+        window.saveEmployeePIN = function() {
+            const newPin = document.getElementById('emp-new-pin').value.trim();
+            if(!newPin) return alert('الرجاء إدخال رقم سري جديد');
+            const user = state.users.find(u => u.phone === state.currentUser.phone);
+            if (!user) return alert('المستخدم غير موجود');
+            user.pin = newPin;
+            localStorage.setItem('keromina_users', JSON.stringify(state.users));
+            document.getElementById('emp-new-pin').value = '';
+            alert('تم تغيير رقمك السري بنجاح!');
+        };
+
         function renderDashboardPermissions() {
             const masterAdminControlsCard = document.getElementById('master-admin-controls-card');
             const collectorAggregationCard = document.getElementById('collector-aggregation-card');
             const employeeDashboardView = document.getElementById('employee-dashboard-view');
-            
             const isMasterAdmin = state.currentUser?.isMasterAdmin;
             const isAdmin = state.currentUser?.isAdmin;
 
@@ -585,27 +600,27 @@
             document.getElementById('time-end').value = state.timeEnd;
 
             const rolesList = document.getElementById('users-roles-list');
-            let registeredUsers = JSON.parse(localStorage.getItem('keromina_users_list')) || [];
-            
-            if (registeredUsers.length === 0) {
+            rolesList.innerHTML = '';
+            if (state.users.length === 0) {
                 rolesList.innerHTML = `<div class="text-[11px] text-slate-400">لا يوجد موظفين مسجلين في النظام بعد.</div>`;
             } else {
-                let html = '';
-                registeredUsers.forEach(u => {
+                state.users.forEach(u => {
                     const isAdmin = state.adminPhones.includes(u.phone);
-                    html += `
+                    rolesList.innerHTML += `
                         <div class="flex items-center justify-between p-2 bg-slate-900 border border-slate-700/80 rounded-xl text-xs">
                             <div>
                                 <span class="font-bold text-slate-200">${u.name}</span>
                                 <span class="text-[10px] text-slate-400 block">${u.phone}</span>
+                                <span class="text-[10px] text-emerald-400 block mt-0.5">رقم سري: ${u.pin}</span>
                             </div>
-                            <button type="button" onclick="toggleUserAdmin('${u.phone}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${isAdmin ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/50' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}">
-                                ${isAdmin ? '⭐ أدمن (إلغاء)' : '+ تعيين كـ أدمن'}
-                            </button>
+                            <div class="flex gap-1">
+                                <button type="button" onclick="editUserPIN('${u.phone}')" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-indigo-600/30 text-indigo-300 hover:bg-indigo-600/50 border border-indigo-500/40">تعديل كود</button>
+                                <button type="button" onclick="toggleUserAdmin('${u.phone}')" class="px-2 py-1 rounded-lg text-[10px] font-bold ${isAdmin ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'} border">${isAdmin ? '⭐ أدمن' : '+ أدمن'}</button>
+                                <button type="button" onclick="deleteUser('${u.phone}')" class="px-2 py-1 rounded-lg text-[10px] font-bold text-rose-400 hover:bg-rose-950/50 border border-rose-500/30">حذف</button>
+                            </div>
                         </div>
                     `;
                 });
-                rolesList.innerHTML = html;
             }
 
             const list = document.getElementById('admin-menu-list');
@@ -645,14 +660,51 @@
             document.getElementById('new-master-pin').value = '';
         };
 
+        window.addNewEmployee = function() {
+            const name = document.getElementById('new-emp-name').value.trim();
+            const phone = document.getElementById('new-emp-phone').value.trim();
+            const pin = document.getElementById('new-emp-pin').value.trim();
+            const isAdmin = document.getElementById('new-emp-isadmin').checked;
+            if(!name || !phone || !pin) return alert('الرجاء تعبئة جميع الحقول');
+            if (state.users.find(u => u.phone === phone)) return alert('هذا الرقم مسجل مسبقاً');
+            state.users.push({ name, phone, pin });
+            if (isAdmin) state.adminPhones.push(phone);
+            localStorage.setItem('keromina_users', JSON.stringify(state.users));
+            localStorage.setItem('keromina_admin_phones', JSON.stringify(state.adminPhones));
+            document.getElementById('new-emp-name').value = '';
+            document.getElementById('new-emp-phone').value = '';
+            document.getElementById('new-emp-pin').value = '';
+            document.getElementById('new-emp-isadmin').checked = false;
+            alert('تم إضافة الموظف بنجاح!');
+            renderMasterAdminControls();
+        };
+
+        window.editUserPIN = function(phone) {
+            const newPin = prompt('أدخل الرقم السري الجديد لهذا الموظف:');
+            if (!newPin) return;
+            const user = state.users.find(u => u.phone === phone);
+            if (!user) return;
+            user.pin = newPin;
+            localStorage.setItem('keromina_users', JSON.stringify(state.users));
+            alert('تم تغيير الرقم السري للموظف بنجاح!');
+            renderMasterAdminControls();
+        };
+
         window.toggleUserAdmin = function(phone) {
             let index = state.adminPhones.indexOf(phone);
-            if (index > -1) {
-                state.adminPhones.splice(index, 1);
-            } else {
-                state.adminPhones.push(phone);
-            }
+            if (index > -1) state.adminPhones.splice(index, 1);
+            else state.adminPhones.push(phone);
             localStorage.setItem('keromina_admin_phones', JSON.stringify(state.adminPhones));
+            renderMasterAdminControls();
+        };
+
+        window.deleteUser = function(phone) {
+            if (!confirm('هل أنت متأكد من حذف هذا الموظف من النظام؟')) return;
+            state.users = state.users.filter(u => u.phone !== phone);
+            state.adminPhones = state.adminPhones.filter(p => p !== phone);
+            localStorage.setItem('keromina_users', JSON.stringify(state.users));
+            localStorage.setItem('keromina_admin_phones', JSON.stringify(state.adminPhones));
+            alert('تم حذف الموظف بنجاح!');
             renderMasterAdminControls();
         };
 
@@ -748,9 +800,7 @@
             const dayOrders = state.orders[todayKey] || {};
             const count = Object.keys(dayOrders).length;
             const grandTotal = Object.values(dayOrders).reduce((sum, o) => sum + o.total, 0);
-
             const funMessage = `*يا شباب شركة كيرومينا* 🚀\n\n*الصباح उतना السعيد* ☕\n\nباب طلب الفطار فتح! 🍳🥪\n\n📋 عدد الطلبات لحد دلوقتي: ${count} طلب\n💰 إجمالي المبلغ: ${grandTotal} جنيه\n\nاتفضلوا ادخلوا على رابط التطبيق وكل واحد يطلب فطوره قبل ما الباب يقفل:\n👉 https://aymanm1986.github.io/keromina-breakfast/\n\nوشكراً لإنتظامكم وإدارتكم الممتازة! ✨`;
-
             const encodedMessage = encodeURIComponent(funMessage);
             const whatsappURL = `https://wa.me/?text=${encodedMessage}`;
             window.open(whatsappURL, '_blank');
