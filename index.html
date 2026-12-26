@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>كيرومينا فطار الشغل - Keromina Computer Systems</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 min-h-screen text-slate-100 flex flex-col">
+
+    <!-- Top Navbar -->
+    <header class="bg-slate-900/80 border-b border-slate-800 sticky top-0 z-40 backdrop-blur-md">
+        <div class="max-w-md mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <span class="text-xl">🏢</span>
+                <div>
+                    <h1 class="text-sm font-black tracking-tight text-white">Keromina Computer Systems</h1>
+                    <p class="text-[10px] text-indigo-400 font-semibold">نظام طلبات الفطار اليومي</p>
+                </div>
+            </div>
+            <div id="user-badge" class="hidden text-xs bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 px-2.5 py-1 rounded-full font-bold"></div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-md mx-auto w-full p-4 flex-1 flex flex-col pb-20">
+
+        <!-- 1. AUTH SCREEN -->
+        <section id="screen-auth" class="my-auto glass-card p-6 rounded-3xl shadow-2xl border border-slate-700/50 text-slate-800">
+            <div class="text-center mb-6">
+                <div class="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-2xl mx-auto flex items-center justify-center text-xl font-black shadow-inner">K</div>
+                <h2 class="text-lg font-black mt-3 text-slate-900">مرحباً بك في كيرومينا</h2>
+                <p class="text-xs text-slate-500 mt-0.5">سجل حسابك الشخصي للبدء في طلب الفطار</p>
+            </div>
+            <form id="auth-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل</label>
+                    <input type="text" id="auth-name" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="مثال: أحمد محمد">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف (معرف الحساب)</label>
+                    <input type="tel" id="auth-phone" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="010xxxxxxxx">
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition text-sm shadow-lg shadow-indigo-600/30">
+                    دخول للنظام 🚀
+                </button>
+            </form>
+            <div class="mt-4 text-center">
+                <button onclick="loginAsMasterAdmin()" class="text-[11px] text-indigo-600 font-bold hover:underline">
+                    🔑 دخول المدير العام (Admin)
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. APP DASHBOARD -->
+        <section id="screen-app" class="hidden flex-1 flex flex-col space-y-4">
+
+            <!-- Day & Window Status Banner -->
+            <div id="status-banner" class="p-3.5 rounded-2xl text-xs font-bold flex justify-between items-center shadow-lg border">
+                <!-- Dynamic status inserted here -->
+            </div>
+
+            <!-- Tabs Navigation for Admin / Collector / Employee -->
+            <div id="app-tabs" class="grid grid-cols-2 bg-slate-800/80 p-1 rounded-2xl text-xs font-bold text-center gap-1 border border-slate-700">
+                <button onclick="switchTab('order')" id="tab-order" class="py-2.5 rounded-xl bg-indigo-600 text-white shadow-md transition">طلبي اليومي</button>
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-2.5 rounded-xl text-slate-400 hover:text-white transition">لوحة الطلبات</button>
+            </div>
+
+            <!-- TAB 1: ORDER SCREEN -->
+            <div id="view-order" class="space-y-4 flex-1">
+                <div class="bg-slate-900/90 border border-slate-800 p-4 rounded-3xl shadow-xl backdrop-blur-md">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-black text-sm text-slate-200 flex items-center gap-1.5">
+                            <span>🥐</span> قائمة الفطار المتاحة
+                        </h3>
+                        <span id="current-date-badge" class="text-[11px] bg-slate-800 text-indigo-300 px-2.5 py-1 rounded-lg font-bold border border-slate-700"></span>
+                    </div>
+                    <form id="order-form" class="space-y-3">
+                        <div id="menu-items-container" class="space-y-2.5 max-h-72 overflow-y-auto pl-1">
+                            <!-- Populated via JS -->
+                        </div>
+                        <div class="pt-3 border-t border-slate-800 flex justify-between items-center">
+                            <span class="text-sm font-bold text-slate-400">إجمالي طلبك:</span>
+                            <span id="live-total" class="text-base font-black text-emerald-400">0 ج.م</span>
+                        </div>
+                        <button type="submit" id="submit-order-btn" class="w-full bg-emerald-600 text-white font-black py-3 rounded-2xl hover:bg-emerald-500 transition text-sm shadow-lg shadow-emerald-600/30">
+                            تأكيد الطلب اليومي ✨
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Personal Summary Card -->
+                <div id="personal-summary" class="bg-indigo-950/60 border border-indigo-500/30 p-4 rounded-3xl hidden backdrop-blur-md">
+                    <h4 class="font-bold text-xs text-indigo-300 mb-2">طلبي المحفوظ لهذا اليوم:</h4>
+                    <div id="saved-order-details" class="text-xs text-slate-300 space-y-1"></div>
+                </div>
+            </div>
+
+            <!-- TAB 2: DASHBOARD & ADMIN SCREEN -->
+            <div id="view-dashboard" class="hidden space-y-4 flex-1">
+
+                <!-- Admin Controls (Only visible to Admin) -->
+                <div id="admin-controls-card" class="hidden bg-slate-900/90 border border-indigo-500/40 p-4 rounded-3xl shadow-xl space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-black text-sm text-indigo-300 flex items-center gap-1.5">
+                            <span>👑</span> لوحة تحكم المدير العام (Admin)
+                        </h3>
+                        <button onclick="openAddItemModal()" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-xl font-bold hover:bg-indigo-500 transition shadow-sm">+ إضافة صنف</button>
+                    </div>
+
+                    <!-- Assign Collector Section -->
+                    <div class="bg-slate-800/60 border border-slate-700/60 p-3 rounded-2xl space-y-2">
+                        <label class="block text-xs font-bold text-slate-300">تعيين المسؤول عن جلب الفطار (الشخص الوحيد الذي تظهر له التجميعة الكاملة):</label>
+                        <div class="flex gap-2">
+                            <select id="collector-select" class="flex-1 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <!-- Populated via JS -->
+                            </select>
+                            <button onclick="saveCollector()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold">تحديد</button>
+                        </div>
+                    </div>
+
+                    <!-- Manage Menu Items -->
+                    <div>
+                        <div class="text-xs font-bold text-slate-400 mb-2">تعديل أو حذف أصناف القائمة:</div>
+                        <div id="admin-menu-list" class="space-y-2 max-h-40 overflow-y-auto">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Collector / Admin Aggregation View (Restricted to Admin & Assigned Collector) -->
+                <div id="collector-aggregation-card" class="bg-slate-900/90 border border-slate-800 p-4 rounded-3xl shadow-xl">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="font-black text-sm text-emerald-400 flex items-center gap-1.5">
+                            <span>📊</span> تجميعة أوردرات اليوم (خاص بالمسؤول)
+                        </h3>
+                        <span id="admin-date-badge" class="text-[11px] bg-slate-800 text-emerald-300 px-2 py-1 rounded-lg font-bold"></span>
+                    </div>
+                    <div id="daily-aggregation-content" class="space-y-3 text-xs">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Employee View when not collector -->
+                <div id="employee-dashboard-view" class="bg-slate-900/90 border border-slate-800 p-6 rounded-3xl shadow-xl text-center space-y-3">
+                    <span class="text-3xl">☕</span>
+                    <h3 class="font-bold text-sm text-slate-200">أهلاً بك في فريق العمل</h3>
+                    <p class="text-xs text-slate-400">التجميعة الكاملة وحسابات المشتريات تظهر فقط للمسؤول المحدد من قِبل الإدارة.</p>
+                </div>
+
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Add/Edit Item Modal -->
+    <div id="item-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 text-slate-100 shadow-2xl">
+            <h3 class="font-black text-sm text-indigo-400">إضافة صنف جديد لقائمة الفطار</h3>
+            <form id="item-form" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">اسم الصنف</label>
+                    <input type="text" id="new-item-name" required class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="مثال: كيس فول كبير">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">السعر (جنيه)</label>
+                    <input type="number" step="0.5" id="new-item-price" required class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="15">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">ملاحظة أو مصدر الصنف (اختياري)</label>
+                    <input type="text" id="new-item-note" class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="مثال: من عند رجب">
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeAddItemModal()" class="flex-1 bg-slate-800 text-slate-300 font-bold py-2.5 rounded-xl text-xs hover:bg-slate-700">إلغاء</button>
+                    <button type="submit" class="flex-1 bg-indigo-600 text-white font-bold py-2.5 rounded-xl text-xs hover:bg-indigo-500 shadow-lg shadow-indigo-600/30">حفظ الصنف</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="text-center py-4 text-[11px] text-slate-500 mt-auto">
+        Keromina Computer Systems • نظام طلبات الفطار اليومي © 2026
+    </footer>
+
+    <script>
+        const DEFAULT_MENU = [
+            { id: '1', name: 'كيس فول كبير', price: 15, note: '' },
+            { id: '2', name: 'كيس فول صغير', price: 10, note: '' },
+            { id: '3', name: 'قرص طعمية كبير', price: 5, note: 'من عند رجب' },
+            { id: '4', name: 'قرص طعمية عادي', price: 3, note: '' },
+            { id: '5', name: 'قرص طعمية صغير', price: 2.5, note: 'من بين السرايات' },
+            { id: '6', name: 'باك بطاطس', price: 15, note: '' },
+            { id: '7', name: 'علبة بابا غنوج', price: 15, note: '' },
+            { id: '8', name: 'السلطة', price: 10, note: '' }
+        ];
+
+        let state = {
+            currentUser: JSON.parse(localStorage.getItem('keromina_user')) || null,
+            menu: JSON.parse(localStorage.getItem('keromina_menu')) || DEFAULT_MENU,
+            orders: JSON.parse(localStorage.getItem('keromina_orders')) || {},
+            adminPhone: localStorage.getItem('keromina_admin_phone') || 'master_admin',
+            collectorPhone: localStorage.getItem('keromina_collector_phone') || ''
+        };
+
+        const authForm = document.getElementById('auth-form');
+        const screenAuth = document.getElementById('screen-auth');
+        const screenApp = document.getElementById('screen-app');
+        const userBadge = document.getElementById('user-badge');
+
+        authForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('auth-name').value.trim();
+            const phone = document.getElementById('auth-phone').value.trim();
+            if(!name || !phone) return;
+            let isAdmin = (phone === '01000000000' || state.currentUser?.isMasterAdmin);
+            state.currentUser = { name, phone, isMasterAdmin: isAdmin };
+            localStorage.setItem('keromina_user', JSON.stringify(state.currentUser));
+            initApp();
+        });
+
+        function loginAsMasterAdmin() {
+            state.currentUser = { name: 'المدير العام (Admin)', phone: 'master_admin', isMasterAdmin: true };
+            localStorage.setItem('keromina_user', JSON.stringify(state.currentUser));
+            initApp();
+        }
+
+        function initApp() {
+            if (!state.currentUser) {
+                screenAuth.classList.remove('hidden');
+                screenApp.classList.add('hidden');
+                userBadge.classList.add('hidden');
+                return;
+            }
+            screenAuth.classList.add('hidden');
+            screenApp.classList.remove('hidden');
+            userBadge.classList.remove('hidden');
+            let roleTitle = 'موظف';
+            if (state.currentUser.isMasterAdmin) roleTitle = '👑 المدير العام';
+            else if (state.currentUser.phone === state.collectorPhone) roleTitle = '🛒 مسؤول الجلب';
+            userBadge.textContent = `${state.currentUser.name} (${roleTitle})`;
+            renderStatusAndWindow();
+            renderMenu();
+            renderPersonalOrder();
+            renderDashboardPermissions();
+        }
+
+        function switchTab(tab) {
+            const viewOrder = document.getElementById('view-order');
+            const viewDashboard = document.getElementById('view-dashboard');
+            const tabOrder = document.getElementById('tab-order');
+            const tabDashboard = document.getElementById('tab-dashboard');
+            if (tab === 'order') {
+                viewOrder.classList.remove('hidden');
+                viewDashboard.classList.add('hidden');
+                tabOrder.className = "py-2.5 rounded-xl bg-indigo-600 text-white shadow-md font-bold transition";
+                tabDashboard.className = "py-2.5 rounded-xl text-slate-400 hover:text-white font-bold transition";
+            } else {
+                viewOrder.classList.add('hidden');
+                viewDashboard.classList.remove('hidden');
+                tabDashboard.className = "py-2.5 rounded-xl bg-indigo-600 text-white shadow-
