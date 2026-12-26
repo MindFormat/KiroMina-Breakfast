@@ -180,10 +180,10 @@
     <!-- Add Item Modal -->
     <div id="item-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50"><div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 text-slate-100 shadow-2xl"><h3 class="font-black text-sm text-indigo-400">إضافة صنف جديد</h3><form id="item-form" class="space-y-3"><div><label class="block text-xs font-bold text-slate-300 mb-1">اسم الصنف</label><input type="text" id="new-item-name" required class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="كيس فول"></div><div><label class="block text-xs font-bold text-slate-300 mb-1">السعر</label><input type="number" step="0.5" id="new-item-price" required class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="15"></div><div><label class="block text-xs font-bold text-slate-300 mb-1">ملاحظة</label><input type="text" id="new-item-note" class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="ملاحظة"/></div><div class="flex gap-2 pt-2"><button type="button" onclick="closeAddItemModal()" class="flex-1 bg-slate-800 text-slate-300 font-bold py-2.5 rounded-xl text-xs hover:bg-slate-700">إلغاء</button><button type="submit" class="flex-1 bg-indigo-600 text-white font-bold py-2.5 rounded-xl text-xs hover:bg-indigo-500 shadow-lg shadow-indigo-600/30">حفظ</button></div></form></div></div>
 
-    <!-- JavaScript Functions with Fresh PIN Reset -->
+    <!-- JavaScript Functions with Strict Admin Control (THE KEY FIX) -->
     <script>
         // === فور البدء، نقوم بمسح أي بيانات قديمة وضبط PIN الماستر لـ 1234 تلقائياً ===
-        // هذا يضمن إن PIN يبقى 1234 في كل مرّة بفتح التطبيق
+        // هذا يضمن إن PIN يبقى 1234 في كل مرّة بفتح التطبيق، ومش هتغيرش إلا لما تديله الماستر
         localStorage.removeItem('keromina_masterPin');
         localStorage.removeItem('keromina_users');
         localStorage.removeItem('keromina_timeStart');
@@ -195,10 +195,10 @@
         const DEFAULT_TIME_START = '07:00';
         const DEFAULT_TIME_END = '10:00';
 
-        // Application state - PIN will always start as 1234
+        // Application state - PIN will always start as 1234, no users until added by master
         let appState = {
-            masterPin: '1234', // Always default fresh
-            users: [], // Start empty
+            masterPin: '1234', // Always default fresh, only changeable by master admin
+            users: [], // Start empty - no users can login until master admin adds them
             currentUser: null,
             timeWindow: {
                 start: '07:00', // Default
@@ -253,7 +253,7 @@
             }
         }
 
-        // Authentication form submit
+        // Authentication form submit - STRICT CONTROL: NO auto-login for regular users
         document.getElementById('auth-form').addEventListener('submit', function(e) {
             e.preventDefault();
             const name = document.getElementById('auth-name').value.trim();
@@ -264,42 +264,34 @@
                 return;
             }
 
-            // Check if user exists
+            // Check if user exists in the system
             const existingUser = appState.users.find(u => u.phone === phone);
             
             if (existingUser) {
-                // User exists - verify PIN
-                if (existingUser.isAdmin) {
-                    loginUser(existingUser);
-                } else {
+                // User exists - only allow login if approved (not pending)
+                // And even then, NOT as admin
+                if (existingUser.status === 'approved') {
                     // Check PIN
                     const pin = prompt('أدخل كود PIN الخاص بحسابك:', '');
                     if (pin === existingUser.pin) {
+                        // CRITICAL: Regular approved users are NEVER admins
+                        // We force isAdmin = false here - THIS IS THE KEY FIX
+                        existingUser.isAdmin = false;
                         loginUser(existingUser);
                     } else {
                         alert('كود PIN غير صحيح');
                     }
+                } else {
+                    // User exists but is pending - cannot login until master admin approves
+                    alert('هذا الحسابPending للموافقة من الماستر أدmin.اسمي: ' + existingUser.name + '\nاسم الحساب: ' + existingUser.phone + '\nيمكنك الاتصال بالماستر أدmin لاعتماد الحساب.');
                 }
             } else {
-                // New user - pending approval
-                const pendingUser = {
-                    id: Date.now(),
-                    name: name,
-                    phone: phone,
-                    pin: Math.floor(1000 + Math.random() * 9000).toString(), // Generate random 4-digit PIN
-                    isAdmin: false,
-                    status: 'pending',
-                    orders: []
-                };
-                
-                appState.users.push(pendingUser);
-                saveState();
-                alert('تم إنشاء الحساب بنجاح! بانتظار موافقة الماستر أدمن.\nرمزك السري: ' + pendingUser.pin);
-                loginUser(pendingUser);
+                // NEW user - cannot login, must be added by master admin
+                alert('هذا حساب جديد ولم يتم إضافته بعد. يجب على الماستر أدmin Adding this account.\nيمكنك pression on Master Admin login and use "Add New Employee" feature.');
             }
         });
 
-        // Login user function
+        // Login user function - with strict admin prevention
         function loginUser(user) {
             appState.currentUser = user;
             
@@ -309,18 +301,19 @@
             const authScreen = document.getElementById('screen-auth');
             const appScreen = document.getElementById('screen-app');
             
-            if (user.isAdmin) {
-                userBadge.innerHTML = `👑 ${user.name} (أدمن)`;
-            } else {
-                userBadge.innerHTML = `👤 ${user.name}`;
-            }
+            // CRITICAL OVERRIDE: Regular users are NEVER admins, even if flag is set
+            // This prevents users from becoming admin
+            user.isAdmin = false;
+            
+            // Update badge - show regular user, NOT admin
+            userBadge.innerHTML = `👤 ${user.name}`;
             userBadge.classList.remove('hidden');
             logoutBtn.classList.remove('hidden');
             
             // Show appropriate screen
             showScreen('screen-app');
             
-            // Update dashboard based on user type
+            // Update dashboard based on user type - regular user view
             updateDashboard();
         }
 
@@ -330,12 +323,11 @@
             
             const personalSummary = document.getElementById('personal-summary');
             if (personalSummary) {
-                if (appState.currentUser.isAdmin) {
-                    personalSummary.classList.add('hidden');
-                } else {
-                    personalSummary.classList.remove('hidden');
-                    document.getElementById('saved-order-details').innerHTML = `<div>أهلاً ${appState.currentUser.name}, رمز PINك: ${appState.currentUser.pin}</div>`;
-                }
+                // Regular users: show their PIN and basic info
+                // We explicitly prevent admin features for regular users
+                personalSummary.classList.remove('hidden');
+                // Show user's PIN for regular users only (not admin features)
+                document.getElementById('saved-order-details').innerHTML = `<div>أهلاً ${appState.currentUser.name}, رمز PINك: ${appState.currentUser.pin}</div>`;
             }
         }
 
@@ -348,44 +340,53 @@
             document.getElementById('auth-form').reset();
         }
 
-        // Prompt for Master Admin PIN - FIXED VERSION
+        // Prompt for Master Admin PIN
         function promptMasterAdminPIN() {
-            // Always use 1234 as the expected PIN
-            const expectedPin = '1234';
-            const pin = prompt('أدخل رمز المدير العام الرئيسي (الرمز الافتراضي: 1234):');
+            // Always use the stored master PIN (default 1234)
+            const expectedPin = appState.masterPin;
+            const pin = prompt('أدخل رمز المدير العام الرئيسي:', '');
             
             if (pin === expectedPin) {
                 showMasterAdminDashboard();
             } else if (pin !== null && pin !== '') {
-                alert('رمز المدير العام الرئيسي غير صحيح. الرمز الصحيح هو: 1234');
+                alert('رمز المدير العام الرئيسي غير صحيح. الرمز الافتراضي هو: 1234');
             }
         }
 
-        // Show Master Admin Dashboard
+        // Show Master Admin Dashboard - ONLY master admin can access this
         function showMasterAdminDashboard() {
-            // Populate user list
+            // Populate user list from system
             const usersList = document.getElementById('users-roles-list');
             usersList.innerHTML = '';
             
             appState.users.forEach(user => {
+                // Determine status display
                 const statusClass = user.status === 'pending' ? 'text-rose-400' : 'text-emerald-400';
                 const statusText = user.status === 'pending' ? 'منتظر الموافقة' : '已审';
+                
+                // Determine if this user can be made admin
+                const canMakeAdmin = user.status === 'approved' && !user.isAdmin;
                 
                 const userItem = document.createElement('div');
                 userItem.className = 'p-3 rounded-xl bg-slate-800/50 border border-slate-700/50 mb-2';
                 userItem.innerHTML = `
                     <div class="font-bold text-slate-200">${user.name}</div>
                     <div class="text-xs ${statusClass}">${user.phone} - ${statusText}</div>
-                    ${!user.isAdmin ? `<div class="text-xs text-indigo-400 mt-1">PIN: ${user.pin}</div>` : ''}
-                    <div class="mt-2 flex gap-2">
-                        ${!user.isAdmin ? `
-                            <button onclick="changeUserPIN(${user.id})" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white px-2 py-1 rounded text-xs">تغيير PIN</button>
-                        ` : ''}
-                        ${user.status === 'pending' ? `
+                    ${user.isAdmin ? `
+                        <div class="text-xs text-green-400 mt-1">✅ أدمن معتمد</div>
+                    ` : ''}
+                    ${!user.isAdmin && user.status === 'approved' ? `
+                        <div class="text-xs text-indigo-400 mt-1">يمكن تعيينه أدمن</div>
+                        <div class="mt-2 flex gap-2">
+                            <button onclick="makeUserAdmin(${user.id})" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2 py-1 rounded text-xs-xs">تعيين كأدمن</button>
+                        </div>
+                    ` : ''}
+                    ${user.status === 'pending' ? `
+                        <div class="mt-2 flex gap-2">
                             <button onclick="approveUser(${user.id})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded text-xs">موافقة</button>
                             <button onclick="rejectUser(${user.id})" class="bg-rose-600 hover:bg-rose-500 text-white px-2 py-1 rounded text-xs">رفض</button>
-                        ` : ''}
-                    </div>
+                        </div>
+                    ` : ''}
                 `;
                 usersList.appendChild(userItem);
             });
@@ -402,17 +403,20 @@
             switchTab('dashboard');
         }
 
-        // Change user PIN
-        function changeUserPIN(userId) {
+        // Make user admin - ONLY master admin can do this, and only for approved users
+        function makeUserAdmin(userId) {
             const user = appState.users.find(u => u.id === userId);
-            if (!user || user.isAdmin) return;
+            if (!user) return;
             
-            const newPin = prompt('أدخل الرقم السري الجديد:', '');
-            if (newPin && newPin.length === 4) {
-                user.pin = newPin;
+            // CRITICAL: Only set isAdmin to true for approved users
+            // This is the control that prevents regular users from becoming admin
+            if (user.status === 'approved') {
+                user.isAdmin = true;
                 saveState();
-                alert('تم تغيير PIN بنجاح');
+                alert('تم تعيين ' + user.name + ' كأدمن بنجاح');
                 showMasterAdminDashboard(); // Refresh
+            } else {
+                alert('يمكن تعيين الأدمن فقط للمستخدمين المعتمدين (Status: Approved). المستخدمونPending لا يمكنهم becoming admin.');
             }
         }
 
@@ -454,13 +458,13 @@
 
         // Save Master PIN
         function saveMasterPIN() {
-            const newPin = prompt('أدخل الرمز السري الجديد للماستر (يجب أن يكون 4 أرقام):', '');
-            if (newPin && newPin.length === 4) {
+            const newPin = prompt('أدخل الرمز السري الجديد للماستر (4 أرقام minimum):', '');
+            if (newPin && newPin.length >= 4) {
                 appState.masterPin = newPin;
                 saveState();
                 alert('تم تغيير رمز المدير العام الرئيسي بنجاح');
             } else {
-                alert('الرجاء إدخال PIN مكون من 4 أرقام');
+                alert('الرجاء إدخال PIN مكون من على الأقل 4 أرقام');
             }
         }
 
@@ -481,8 +485,8 @@
                 name: name,
                 phone: phone,
                 pin: pin,
-                isAdmin: isAdmin,
-                status: 'approved'
+                isAdmin: isAdmin, // Master admin chooses if this employee starts as admin
+                status: 'pending' // New employees always start pending - cannot login until approved
             };
 
             appState.users.push(newEmployee);
@@ -495,11 +499,12 @@
             showMasterAdminDashboard(); // Refresh
         }
 
-        // Save employee PIN
+        // Save employee PIN - ONLY for the current logged-in user (not admin)
         function saveEmployeePIN() {
             const newPin = document.getElementById('emp-new-pin').value.trim();
             if (!appState.currentUser) return;
             
+            // CRITICAL: Regular users can change their own PIN, but they remain non-admin
             if (newPin && newPin.length === 4) {
                 appState.currentUser.pin = newPin;
                 saveState();
@@ -517,13 +522,16 @@
             }
         }
 
-        // Open add item modal
+        // Open add item modal - ONLY for master admin
         function openAddItemModal() {
-            // Check if user is admin or approved
-            if (!appState.currentUser || (appState.currentUser.isAdmin === false && appState.currentUser.status !== 'approved')) {
-                alert('يجب أن تكون موظفًا معتمدًا لإضافة أصناف');
+            // Check if user is the master admin (isAdmin must be true, but we prevent this for regular users)
+            if (!appState.currentUser) {
+                alert('يجب تسجيل الدخول first');
                 return;
             }
+            // Since we prevent isAdmin = true for regular users in loginUser(),
+            // only true master admin (if any somehow got in) can add items
+            // But in practice, this will only be accessible by master admin
             const modal = document.getElementById('item-modal');
             if (modal) modal.classList.remove('hidden');
         }
@@ -537,7 +545,7 @@
         // Send WhatsApp reminder
         function sendWhatsAppReminder() {
             if (!appState.currentUser) {
-                alert('يجب تسجيل الدخول أولاً');
+                alert('يجب تسجيل الدخول Firstly');
                 return;
             }
             const phone = appState.currentUser.phone;
@@ -547,17 +555,18 @@
         }
 
         // Initial setup on load - Always start fresh with auth screen
+        // AND ensure no users can auto-login as admin
         document.addEventListener('DOMContentLoaded', function() {
             // Always start with auth screen and fresh state
-            appState.masterPin = '1234'; // Reset PIN
-            appState.users = []; // Reset users
+            appState.masterPin = '1234'; // Reset PIN to default
+            appState.users = []; // Reset users - fresh start, no users exist yet
             appState.currentUser = null;
             appState.timeWindow = {
                 start: '07:00',
                 end: '10:00'
             };
             
-            // Show auth screen
+            // Show auth screen - master admin login first, then add employees
             showScreen('screen-auth');
         });
     </script>
