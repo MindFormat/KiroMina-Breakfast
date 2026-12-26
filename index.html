@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<link rel="manifest" href="manifest.json">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>كيرومينا فطار الشغل - Keromina Computer Systems</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
     <style>
         body { font-family: 'Cairo', sans-serif; }
         .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
@@ -24,7 +24,10 @@
                     <p class="text-[10px] text-indigo-400 font-semibold">نظام طلبات الفطار اليومي</p>
                 </div>
             </div>
-            <div id="user-badge" class="hidden text-xs bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 px-2.5 py-1 rounded-full font-bold"></div>
+            <div class="flex items-center gap-2">
+                <div id="user-badge" class="hidden text-xs bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 px-2.5 py-1 rounded-full font-bold"></div>
+                <button onclick="logoutUser()" id="logout-btn" class="hidden text-[10px] bg-rose-600/30 text-rose-300 border border-rose-500/30 px-2 py-1 rounded-lg font-bold hover:bg-rose-600/50 transition">خروج</button>
+            </div>
         </div>
     </header>
 
@@ -52,7 +55,7 @@
                 </button>
             </form>
             <div class="mt-4 text-center">
-                <button onclick="loginAsMasterAdmin()" class="text-[11px] text-indigo-600 font-bold hover:underline">
+                <button type="button" onclick="loginAsMasterAdmin()" class="text-[11px] text-indigo-600 font-bold hover:underline cursor-pointer">
                     🔑 دخول المدير العام (Admin)
                 </button>
             </div>
@@ -68,8 +71,8 @@
 
             <!-- Tabs Navigation for Admin / Collector / Employee -->
             <div id="app-tabs" class="grid grid-cols-2 bg-slate-800/80 p-1 rounded-2xl text-xs font-bold text-center gap-1 border border-slate-700">
-                <button onclick="switchTab('order')" id="tab-order" class="py-2.5 rounded-xl bg-indigo-600 text-white shadow-md transition">طلبي اليومي</button>
-                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-2.5 rounded-xl text-slate-400 hover:text-white transition">لوحة الطلبات</button>
+                <button type="button" onclick="switchTab('order')" id="tab-order" class="py-2.5 rounded-xl bg-indigo-600 text-white shadow-md transition">طلبي اليومي</button>
+                <button type="button" onclick="switchTab('dashboard')" id="tab-dashboard" class="py-2.5 rounded-xl text-slate-400 hover:text-white transition">لوحة الطلبات</button>
             </div>
 
             <!-- TAB 1: ORDER SCREEN -->
@@ -111,7 +114,7 @@
                         <h3 class="font-black text-sm text-indigo-300 flex items-center gap-1.5">
                             <span>👑</span> لوحة تحكم المدير العام (Admin)
                         </h3>
-                        <button onclick="openAddItemModal()" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-xl font-bold hover:bg-indigo-500 transition shadow-sm">+ إضافة صنف</button>
+                        <button type="button" onclick="openAddItemModal()" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-xl font-bold hover:bg-indigo-500 transition shadow-sm">+ إضافة صنف</button>
                     </div>
 
                     <!-- Assign Collector Section -->
@@ -121,7 +124,7 @@
                             <select id="collector-select" class="flex-1 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <!-- Populated via JS -->
                             </select>
-                            <button onclick="saveCollector()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold">تحديد</button>
+                            <button type="button" onclick="saveCollector()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold">تحديد</button>
                         </div>
                     </div>
 
@@ -205,7 +208,6 @@
             currentUser: JSON.parse(localStorage.getItem('keromina_user')) || null,
             menu: JSON.parse(localStorage.getItem('keromina_menu')) || DEFAULT_MENU,
             orders: JSON.parse(localStorage.getItem('keromina_orders')) || {},
-            adminPhone: localStorage.getItem('keromina_admin_phone') || 'master_admin',
             collectorPhone: localStorage.getItem('keromina_collector_phone') || ''
         };
 
@@ -213,45 +215,63 @@
         const screenAuth = document.getElementById('screen-auth');
         const screenApp = document.getElementById('screen-app');
         const userBadge = document.getElementById('user-badge');
+        const logoutBtn = document.getElementById('logout-btn');
 
         authForm.addEventListener('submit', (e) => {
             e.preventDefault();
             const name = document.getElementById('auth-name').value.trim();
             const phone = document.getElementById('auth-phone').value.trim();
             if(!name || !phone) return;
-            let isAdmin = (phone === '01000000000' || state.currentUser?.isMasterAdmin);
-            state.currentUser = { name, phone, isMasterAdmin: isAdmin };
+
+            state.currentUser = { name, phone, isMasterAdmin: false };
             localStorage.setItem('keromina_user', JSON.stringify(state.currentUser));
+            
+            let registeredUsers = JSON.parse(localStorage.getItem('keromina_users_list')) || [];
+            if (!registeredUsers.some(u => u.phone === phone)) {
+                registeredUsers.push({ name, phone });
+                localStorage.setItem('keromina_users_list', JSON.stringify(registeredUsers));
+            }
+
             initApp();
         });
 
-        function loginAsMasterAdmin() {
+        window.loginAsMasterAdmin = function() {
             state.currentUser = { name: 'المدير العام (Admin)', phone: 'master_admin', isMasterAdmin: true };
             localStorage.setItem('keromina_user', JSON.stringify(state.currentUser));
             initApp();
-        }
+        };
+
+        window.logoutUser = function() {
+            localStorage.removeItem('keromina_user');
+            state.currentUser = null;
+            initApp();
+        };
 
         function initApp() {
             if (!state.currentUser) {
                 screenAuth.classList.remove('hidden');
                 screenApp.classList.add('hidden');
                 userBadge.classList.add('hidden');
+                logoutBtn.classList.add('hidden');
                 return;
             }
             screenAuth.classList.add('hidden');
             screenApp.classList.remove('hidden');
             userBadge.classList.remove('hidden');
+            logoutBtn.classList.remove('hidden');
+
             let roleTitle = 'موظف';
             if (state.currentUser.isMasterAdmin) roleTitle = '👑 المدير العام';
             else if (state.currentUser.phone === state.collectorPhone) roleTitle = '🛒 مسؤول الجلب';
             userBadge.textContent = `${state.currentUser.name} (${roleTitle})`;
+
             renderStatusAndWindow();
             renderMenu();
             renderPersonalOrder();
             renderDashboardPermissions();
         }
 
-        function switchTab(tab) {
+        window.switchTab = function(tab) {
             const viewOrder = document.getElementById('view-order');
             const viewDashboard = document.getElementById('view-dashboard');
             const tabOrder = document.getElementById('tab-order');
@@ -264,4 +284,286 @@
             } else {
                 viewOrder.classList.add('hidden');
                 viewDashboard.classList.remove('hidden');
-                tabDashboard.className = "py-2.5 rounded-xl bg-indigo-600 text-white shadow-
+                tabDashboard.className = "py-2.5 rounded-xl bg-indigo-600 text-white shadow-md font-bold transition";
+                tabOrder.className = "py-2.5 rounded-xl text-slate-400 hover:text-white font-bold transition";
+                renderDashboardPermissions();
+            }
+        };
+
+        function getTodayKey() {
+            const now = new Date();
+            return now.toISOString().split('T')[0];
+        }
+
+        function renderStatusAndWindow() {
+            const banner = document.getElementById('status-banner');
+            const dateBadge = document.getElementById('current-date-badge');
+            const adminDateBadge = document.getElementById('admin-date-badge');
+            const submitBtn = document.getElementById('submit-order-btn');
+            const now = new Date();
+            const dayOfWeek = now.getDay();
+            const dateStr = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            dateBadge.textContent = dateStr;
+            if(adminDateBadge) adminDateBadge.textContent = dateStr;
+            const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
+            if (isWeekend) {
+                banner.className = "p-3.5 rounded-2xl text-xs font-bold flex justify-between items-center bg-amber-950/60 text-amber-300 border border-amber-500/30";
+                banner.innerHTML = `<span>🏖️ اليوم عطلة رسمية (الجمعة والسبت). لا يوجد طلب فطار.</span>`;
+                if(submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('opacity-50', 'cursor-not-allowed'); }
+            } else {
+                banner.className = "p-3.5 rounded-2xl text-xs font-bold flex justify-between items-center bg-emerald-950/60 text-emerald-300 border border-emerald-500/30";
+                banner.innerHTML = `<span>🟢 نظام الطلب متاح (أيام العمل من الأحد للخميس)</span><span class="bg-emerald-600 text-white px-2 py-0.5 rounded-md text-[10px]">مفتوح الآن</span>`;
+                if(submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('opacity-50', 'cursor-not-allowed'); }
+            }
+        }
+
+        function renderMenu() {
+            const container = document.getElementById('menu-items-container');
+            container.innerHTML = '';
+            const todayKey = getTodayKey();
+            const userOrders = state.orders[todayKey]?.[state.currentUser.phone]?.items || {};
+            state.menu.forEach(item => {
+                const qty = userOrders[item.id] || 0;
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between p-3 bg-slate-800/60 rounded-2xl border border-slate-700/60 text-xs";
+                div.innerHTML = `
+                    <div class="flex-1">
+                        <div class="font-bold text-slate-100">${item.name} <span class="text-emerald-400 font-semibold">(${item.price} ج)</span></div>
+                        ${item.note ? `<div class="text-[10px] text-slate-400 mt-0.5">${item.note}</div>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="adjustQty('${item.id}', -1)" class="w-7 h-7 bg-slate-700 hover:bg-slate-600 rounded-xl font-bold text-slate-200 transition">-</button>
+                        <input type="number" id="item-qty-${item.id}" min="0" value="${qty}" oninput="calculateLiveTotal()" class="w-10 text-center bg-slate-900 border border-slate-700 rounded-xl py-1 font-bold text-xs text-white">
+                        <button type="button" onclick="adjustQty('${item.id}', 1)" class="w-7 h-7 bg-slate-700 hover:bg-slate-600 rounded-xl font-bold text-slate-200 transition">+</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+            calculateLiveTotal();
+        }
+
+        window.adjustQty = function(id, delta) {
+            const input = document.getElementById(`item-qty-${id}`);
+            if(!input) return;
+            let val = parseInt(input.value) || 0;
+            val = Math.max(0, val + delta);
+            input.value = val;
+            calculateLiveTotal();
+        };
+
+        function calculateLiveTotal() {
+            let total = 0;
+            state.menu.forEach(item => {
+                const input = document.getElementById(`item-qty-${item.id}`);
+                const qty = parseInt(input?.value) || 0;
+                total += qty * item.price;
+            });
+            const totalEl = document.getElementById('live-total');
+            if(totalEl) totalEl.textContent = `${total} ج.م`;
+        }
+
+        document.getElementById('order-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const todayKey = getTodayKey();
+            if (!state.orders[todayKey]) state.orders[todayKey] = {};
+            let items = {};
+            let total = 0;
+            state.menu.forEach(item => {
+                const input = document.getElementById(`item-qty-${item.id}`);
+                const qty = parseInt(input?.value) || 0;
+                if (qty > 0) {
+                    items[item.id] = qty;
+                    total += qty * item.price;
+                }
+            });
+            if (total === 0) {
+                alert('الرجاء اختيار صنف واحد على الأقل قبل الإرسال');
+                return;
+            }
+            state.orders[todayKey][state.currentUser.phone] = {
+                name: state.currentUser.name,
+                items: items,
+                total: total,
+                timestamp: new Date().toLocaleTimeString('ar-EG')
+            };
+            localStorage.setItem('keromina_orders', JSON.stringify(state.orders));
+            alert('تم تسجيل طلبك بنجاح في كيرومينا!');
+            renderPersonalOrder();
+        });
+
+        function renderPersonalOrder() {
+            const todayKey = getTodayKey();
+            const saved = state.orders[todayKey]?.[state.currentUser.phone];
+            const card = document.getElementById('personal-summary');
+            const details = document.getElementById('saved-order-details');
+            if (!saved) {
+                card.classList.add('hidden');
+                return;
+            }
+            card.classList.remove('hidden');
+            let html = `<div class="font-bold text-indigo-200 mb-1">وقت الطلب: ${saved.timestamp} | الإجمالي: ${saved.total} ج.م</div>`;
+            html += `<ul class="list-disc list-inside space-y-0.5 text-slate-300">`;
+            for (let [itemId, qty] of Object.entries(saved.items)) {
+                const itemObj = state.menu.find(i => i.id === itemId);
+                if (itemObj) {
+                    html += `<li>${itemObj.name} × ${qty} (${qty * itemObj.price} ج)</li>`;
+                }
+            }
+            html += `</ul>`;
+            details.innerHTML = html;
+        }
+
+        function renderDashboardPermissions() {
+            const adminControlsCard = document.getElementById('admin-controls-card');
+            const collectorAggregationCard = document.getElementById('collector-aggregation-card');
+            const employeeDashboardView = document.getElementById('employee-dashboard-view');
+            const isMasterAdmin = state.currentUser?.isMasterAdmin;
+            const isCollector = (state.currentUser?.phone === state.collectorPhone && state.collectorPhone !== '');
+
+            if (isMasterAdmin) {
+                adminControlsCard.classList.remove('hidden');
+                collectorAggregationCard.classList.remove('hidden');
+                employeeDashboardView.classList.add('hidden');
+                renderAdminControls();
+                renderDailyAggregation();
+            } else if (isCollector) {
+                adminControlsCard.classList.add('hidden');
+                collectorAggregationCard.classList.remove('hidden');
+                employeeDashboardView.classList.add('hidden');
+                renderDailyAggregation();
+            } else {
+                adminControlsCard.classList.add('hidden');
+                collectorAggregationCard.classList.add('hidden');
+                employeeDashboardView.classList.remove('hidden');
+            }
+        }
+
+        function renderAdminControls() {
+            const select = document.getElementById('collector-select');
+            let registeredUsers = JSON.parse(localStorage.getItem('keromina_users_list')) || [];
+            if (state.currentUser && !state.currentUser.isMasterAdmin && !registeredUsers.some(u => u.phone === state.currentUser.phone)) {
+                registeredUsers.push({ name: state.currentUser.name, phone: state.currentUser.phone });
+            }
+            localStorage.setItem('keromina_users_list', JSON.stringify(registeredUsers));
+            let optionsHtml = `<option value="">-- اختر الشخص المسؤول عن جلب الفطار --</option>`;
+            registeredUsers.forEach(u => {
+                const selected = u.phone === state.collectorPhone ? 'selected' : '';
+                optionsHtml += `<option value="${u.phone}" ${selected}>${u.name} (${u.phone})</option>`;
+            });
+            select.innerHTML = optionsHtml;
+
+            const list = document.getElementById('admin-menu-list');
+            list.innerHTML = '';
+            state.menu.forEach(item => {
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between p-2.5 bg-slate-800/60 border border-slate-700/60 rounded-xl text-xs";
+                div.innerHTML = `
+                    <div>
+                        <span class="font-bold text-slate-200">${item.name}</span>
+                        <span class="text-emerald-400 font-bold ml-2">(${item.price} ج)</span>
+                    </div>
+                    <button type="button" onclick="deleteMenuItem('${item.id}')" class="text-rose-400 font-bold hover:bg-rose-950/50 px-2 py-1 rounded-lg transition">حذف</button>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        window.saveCollector = function() {
+            const select = document.getElementById('collector-select');
+            state.collectorPhone = select.value;
+            localStorage.setItem('keromina_collector_phone', state.collectorPhone);
+            alert('تم تعيين المسؤول عن جلب الفطار بنجاح!');
+            renderDashboardPermissions();
+        };
+
+        window.openAddItemModal = function() {
+            document.getElementById('item-modal').classList.remove('hidden');
+            document.getElementById('item-modal').classList.add('flex');
+        };
+
+        window.closeAddItemModal = function() {
+            document.getElementById('item-modal').classList.add('hidden');
+            document.getElementById('item-modal').classList.remove('flex');
+            document.getElementById('item-form').reset();
+        };
+
+        document.getElementById('item-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('new-item-name').value.trim();
+            const price = parseFloat(document.getElementById('new-item-price').value);
+            const note = document.getElementById('new-item-note').value.trim();
+            if(!name || isNaN(price)) return;
+            const newItem = { id: Date.now().toString(), name, price, note };
+            state.menu.push(newItem);
+            localStorage.setItem('keromina_menu', JSON.stringify(state.menu));
+            closeAddItemModal();
+            renderMenu();
+            renderAdminControls();
+        });
+
+        window.deleteMenuItem = function(id) {
+            if(confirm('هل أنت متأكد من حذف هذا الصنف من قائمة كيرومينا؟')) {
+                state.menu = state.menu.filter(i => i.id !== id);
+                localStorage.setItem('keromina_menu', JSON.stringify(state.menu));
+                renderMenu();
+                renderAdminControls();
+            }
+        };
+
+        function renderDailyAggregation() {
+            const content = document.getElementById('daily-aggregation-content');
+            const todayKey = getTodayKey();
+            const dayOrders = state.orders[todayKey] || {};
+            const phones = Object.keys(dayOrders);
+            if (phones.length === 0) {
+                content.innerHTML = `<div class="text-slate-500 text-center py-6">لا توجد طلبات مسجلة لهذا اليوم حتى الآن.</div>`;
+                return;
+            }
+            let aggregatedItems = {};
+            let grandTotal = 0;
+            phones.forEach(phone => {
+                const order = dayOrders[phone];
+                grandTotal += order.total;
+                for (let [itemId, qty] of Object.entries(order.items)) {
+                    aggregatedItems[itemId] = (aggregatedItems[itemId] || 0) + qty;
+                }
+            });
+            let html = `<div class="bg-emerald-950/40 border border-emerald-500/30 p-3.5 rounded-2xl mb-4">`;
+            html += `<div class="font-black text-emerald-300 text-xs mb-2">🛒 إجمالي المشتريات المطلوبة اليوم (لإحضار الفطار):</div>`;
+            html += `<ul class="space-y-1.5 text-emerald-200">`;
+            for (let [itemId, totalQty] of Object.entries(aggregatedItems)) {
+                const itemObj = state.menu.find(i => i.id === itemId);
+                if (itemObj) {
+                    html += `<li class="flex justify-between border-b border-emerald-900/40 pb-1"><span>• ${itemObj.name} ${itemObj.note ? `(${itemObj.note})` : ''}</span> <b>${totalQty}</b></li>`;
+                }
+            }
+            html += `</ul>`;
+            html += `<div class="mt-3 pt-2 border-t border-emerald-500/30 font-black text-emerald-300 text-sm flex justify-between"><span>المبلغ الإجمالي الكلي:</span> <span>${grandTotal} ج.م</span></div>`;
+            html += `</div>`;
+            html += `<div class="font-black text-slate-300 mb-2 text-xs">👤 تفاصيل طلبات كل موظف (لالمحاسبة والتحصيل):</div>`;
+            html += `<div class="space-y-2">`;
+            phones.forEach(phone => {
+                const order = dayOrders[phone];
+                let itemSummary = [];
+                for (let [itemId, qty] of Object.entries(order.items)) {
+                    const itemObj = state.menu.find(i => i.id === itemId);
+                    if (itemObj) itemSummary.push(`${itemObj.name} (${qty})`);
+                }
+                html += `
+                    <div class="p-3 bg-slate-800/60 border border-slate-700/60 rounded-2xl flex justify-between items-center">
+                        <div>
+                            <div class="font-bold text-slate-100">${order.name}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">${itemSummary.join(', ')}</div>
+                        </div>
+                        <div class="font-black text-emerald-400 text-sm">${order.total} ج</div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            content.innerHTML = html;
+        }
+
+        initApp();
+    </script>
+</body>
+</html>
