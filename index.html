@@ -102,19 +102,19 @@
                     </form>
                 </div>
 
-                <!-- Personal Summary + PIN Change Card -->
-                <div id="personal-summary" class="bg-indigo-950/60 border border-indigo-500/30 p-4 rounded-3xl hidden backdrop-blur-md space-y-4">
+                <!-- PIN Change Section (Always visible to logged-in employee) -->
+                <div class="bg-indigo-950/60 border border-indigo-500/30 p-4 rounded-3xl shadow-xl backdrop-blur-md space-y-4">
+                    <div class="font-bold text-xs text-indigo-300 mb-2">🔐 تغيير رقمك السري (PIN):</div>
+                    <div class="flex gap-2">
+                        <input type="password" id="emp-new-pin" class="flex-1 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2" placeholder="الرقم السري الجديد">
+                        <button type="button" onclick="saveEmployeePIN()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold">تغيير الكود</button>
+                    </div>
+                </div>
+
+                <!-- Personal Summary Card (Only if ordered today) -->
+                <div id="personal-summary" class="bg-indigo-950/60 border border-indigo-500/30 p-4 rounded-3xl hidden backdrop-blur-md">
                     <h4 class="font-bold text-xs text-indigo-300 mb-2">طلبي المحفوظ لهذا اليوم:</h4>
                     <div id="saved-order-details" class="text-xs text-slate-300 space-y-1"></div>
-
-                    <!-- PIN Change Section -->
-                    <div class="bg-slate-800/60 border border-slate-700/60 p-3 rounded-xl">
-                        <div class="font-bold text-xs text-indigo-300 mb-2">🔐 تغيير رقمي السري (PIN):</div>
-                        <div class="flex gap-2">
-                            <input type="password" id="emp-new-pin" class="flex-1 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2" placeholder="الرقم السري الجديد">
-                            <button type="button" onclick="saveEmployeePIN()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold">تغيير</button>
-                        </div>
-                    </div>
                 </div>
             </div>
 
