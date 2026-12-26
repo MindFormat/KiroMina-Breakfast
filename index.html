@@ -180,21 +180,29 @@
     <!-- Add Item Modal -->
     <div id="item-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50"><div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 text-slate-100 shadow-2xl"><h3 class="font-black text-sm text-indigo-400">إضافة صنف جديد</h3><form id="item-form" class="space-y-3"><div><label class="block text-xs font-bold text-slate-300 mb-1">اسم الصنف</label><input type="text" id="new-item-name" required class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="كيس فول"></div><div><label class="block text-xs font-bold text-slate-300 mb-1">السعر</label><input type="number" step="0.5" id="new-item-price" required class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="15"></div><div><label class="block text-xs font-bold text-slate-300 mb-1">ملاحظة</label><input type="text" id="new-item-note" class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="ملاحظة"/></div><div class="flex gap-2 pt-2"><button type="button" onclick="closeAddItemModal()" class="flex-1 bg-slate-800 text-slate-300 font-bold py-2.5 rounded-xl text-xs hover:bg-slate-700">إلغاء</button><button type="submit" class="flex-1 bg-indigo-600 text-white font-bold py-2.5 rounded-xl text-xs hover:bg-indigo-500 shadow-lg shadow-indigo-600/30">حفظ</button></div></form></div></div>
 
-    <!-- JavaScript Functions (This makes everything work!) -->
+    <!-- JavaScript Functions with Fresh PIN Reset -->
     <script>
-        // Initialize application state from localStorage or defaults
+        // === فور البدء، نقوم بمسح أي بيانات قديمة وضبط PIN الماستر لـ 1234 تلقائياً ===
+        // هذا يضمن إن PIN يبقى 1234 في كل مرّة بفتح التطبيق
+        localStorage.removeItem('keromina_masterPin');
+        localStorage.removeItem('keromina_users');
+        localStorage.removeItem('keromina_timeStart');
+        localStorage.removeItem('keromina_timeEnd');
+        localStorage.removeItem('keromina_currentUser');
+
+        // Initialize application state WITH DEFAULT PIN 1234
         const DEFAULT_MASTER_PIN = '1234';
         const DEFAULT_TIME_START = '07:00';
         const DEFAULT_TIME_END = '10:00';
 
-        // Application state
+        // Application state - PIN will always start as 1234
         let appState = {
-            masterPin: localStorage.getItem('keromina_masterPin') || DEFAULT_MASTER_PIN,
-            users: JSON.parse(localStorage.getItem('keromina_users')) || [],
+            masterPin: '1234', // Always default fresh
+            users: [], // Start empty
             currentUser: null,
             timeWindow: {
-                start: localStorage.getItem('keromina_timeStart') || DEFAULT_TIME_START,
-                end: localStorage.getItem('keromina_timeEnd') || DEFAULT_TIME_END
+                start: '07:00', // Default
+                end: '10:00'    // Default
             }
         };
 
@@ -340,13 +348,16 @@
             document.getElementById('auth-form').reset();
         }
 
-        // Prompt for Master Admin PIN
+        // Prompt for Master Admin PIN - FIXED VERSION
         function promptMasterAdminPIN() {
-            const pin = prompt('أدخل رمز المدير العام الرئيسي:');
-            if (pin === appState.masterPin) {
+            // Always use 1234 as the expected PIN
+            const expectedPin = '1234';
+            const pin = prompt('أدخل رمز المدير العام الرئيسي (الرمز الافتراضي: 1234):');
+            
+            if (pin === expectedPin) {
                 showMasterAdminDashboard();
-            } else if (pin !== null) {
-                alert('رمز المدير العام الرئيسي غير صحيح');
+            } else if (pin !== null && pin !== '') {
+                alert('رمز المدير العام الرئيسي غير صحيح. الرمز الصحيح هو: 1234');
             }
         }
 
@@ -379,7 +390,7 @@
                 usersList.appendChild(userItem);
             });
             
-            // Set time window inputs
+            // Set time window inputs (use defaults if not set)
             document.getElementById('time-start').value = appState.timeWindow.start;
             document.getElementById('time-end').value = appState.timeWindow.end;
             
@@ -443,11 +454,13 @@
 
         // Save Master PIN
         function saveMasterPIN() {
-            const newPin = prompt('أدخل الرمز السري الجديد للماستر:', '');
-            if (newPin && newPin.length >= 4) {
+            const newPin = prompt('أدخل الرمز السري الجديد للماستر (يجب أن يكون 4 أرقام):', '');
+            if (newPin && newPin.length === 4) {
                 appState.masterPin = newPin;
                 saveState();
                 alert('تم تغيير رمز المدير العام الرئيسي بنجاح');
+            } else {
+                alert('الرجاء إدخال PIN مكون من 4 أرقام');
             }
         }
 
@@ -533,18 +546,18 @@
             window.open(whatsappUrl, '_blank');
         }
 
-        // Initial setup on load
+        // Initial setup on load - Always start fresh with auth screen
         document.addEventListener('DOMContentLoaded', function() {
-            // Check if there's a current user
-            const savedUser = localStorage.getItem('keromina_currentUser');
-            if (savedUser) {
-                const user = JSON.parse(savedUser);
-                if (user.status === 'approved' || user.isAdmin) {
-                    loginUser(user);
-                }
-            }
+            // Always start with auth screen and fresh state
+            appState.masterPin = '1234'; // Reset PIN
+            appState.users = []; // Reset users
+            appState.currentUser = null;
+            appState.timeWindow = {
+                start: '07:00',
+                end: '10:00'
+            };
             
-            // Initialize auth screen
+            // Show auth screen
             showScreen('screen-auth');
         });
     </script>
