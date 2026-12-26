@@ -55,8 +55,8 @@
                 </button>
             </form>
             <div class="mt-4 text-center">
-                <button type="button" onclick="loginAsMasterAdmin()" class="text-[11px] text-indigo-600 font-bold hover:underline cursor-pointer">
-                    🔑 دخول المدير العام (Admin)
+                <button type="button" onclick="promptMasterAdminPIN()" class="text-[11px] text-indigo-600 font-bold hover:underline cursor-pointer">
+                    🔑 دخول المدير العام الرئيسي (Master Admin)
                 </button>
             </div>
         </section>
@@ -69,10 +69,10 @@
                 <!-- Dynamic status inserted here -->
             </div>
 
-            <!-- Tabs Navigation for Admin / Collector / Employee -->
+            <!-- Tabs Navigation -->
             <div id="app-tabs" class="grid grid-cols-2 bg-slate-800/80 p-1 rounded-2xl text-xs font-bold text-center gap-1 border border-slate-700">
                 <button type="button" onclick="switchTab('order')" id="tab-order" class="py-2.5 rounded-xl bg-indigo-600 text-white shadow-md transition">طلبي اليومي</button>
-                <button type="button" onclick="switchTab('dashboard')" id="tab-dashboard" class="py-2.5 rounded-xl text-slate-400 hover:text-white transition">لوحة الطلبات</button>
+                <button type="button" onclick="switchTab('dashboard')" id="tab-dashboard" class="py-2.5 rounded-xl text-slate-400 hover:text-white transition">لوحة الطلبات والإدارة</button>
             </div>
 
             <!-- TAB 1: ORDER SCREEN -->
@@ -108,40 +108,64 @@
             <!-- TAB 2: DASHBOARD & ADMIN SCREEN -->
             <div id="view-dashboard" class="hidden space-y-4 flex-1">
 
-                <!-- Admin Controls (Only visible to Admin) -->
-                <div id="admin-controls-card" class="hidden bg-slate-900/90 border border-indigo-500/40 p-4 rounded-3xl shadow-xl space-y-4">
+                <!-- Master Admin Controls (Only for Master Admin) -->
+                <div id="master-admin-controls-card" class="hidden bg-slate-900/90 border border-indigo-500/40 p-4 rounded-3xl shadow-xl space-y-4">
                     <div class="flex justify-between items-center">
                         <h3 class="font-black text-sm text-indigo-300 flex items-center gap-1.5">
-                            <span>👑</span> لوحة تحكم المدير العام (Admin)
+                            <span>👑</span> لوحة تحكم المدير العام الرئيسي (Master Admin)
                         </h3>
-                        <button type="button" onclick="openAddItemModal()" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-xl font-bold hover:bg-indigo-500 transition shadow-sm">+ إضافة صنف</button>
                     </div>
 
-                    <!-- Assign Collector Section -->
-                    <div class="bg-slate-800/60 border border-slate-700/60 p-3 rounded-2xl space-y-2">
-                        <label class="block text-xs font-bold text-slate-300">تعيين المسؤول عن جلب الفطار (الشخص الوحيد الذي تظهر له التجميعة الكاملة):</label>
+                    <!-- 1. Time Window Settings -->
+                    <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-xs text-indigo-200">⏰ ضبط توقيت بداية ونهاية الطلب اليومي:</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">وقت البداية (صباحاً)</label>
+                                <input type="time" id="time-start" class="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">وقت النهاية (صباحاً)</label>
+                                <input type="time" id="time-end" class="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5">
+                            </div>
+                        </div>
+                        <button type="button" onclick="saveTimeWindow()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl text-xs font-bold shadow-sm">حفظ التوقيت الجديد</button>
+                    </div>
+
+                    <!-- 2. Master PIN Change -->
+                    <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-xs text-indigo-200">🔑 تغيير رمز الدخول السري (Master PIN):</div>
                         <div class="flex gap-2">
-                            <select id="collector-select" class="flex-1 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                                <!-- Populated via JS -->
-                            </select>
-                            <button type="button" onclick="saveCollector()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold">تحديد</button>
+                            <input type="password" id="new-master-pin" class="flex-1 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2" placeholder="أدخل رمز سري جديد">
+                            <button type="button" onclick="saveMasterPIN()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold">تغيير الرمز</button>
                         </div>
                     </div>
 
-                    <!-- Manage Menu Items -->
-                    <div>
-                        <div class="text-xs font-bold text-slate-400 mb-2">تعديل أو حذف أصناف القائمة:</div>
-                        <div id="admin-menu-list" class="space-y-2 max-h-40 overflow-y-auto">
+                    <!-- 3. User Roles & Admin Management -->
+                    <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
+                        <div class="font-bold text-xs text-indigo-200">👥 إدارة الموظفين وصلاحيات الأدامن:</div>
+                        <div id="users-roles-list" class="space-y-2 max-h-48 overflow-y-auto">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+
+                    <!-- 4. Manage Menu Items -->
+                    <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="font-bold text-xs text-indigo-200">🍔 إدارة أصناف وتعديل الفطار:</span>
+                            <button type="button" onclick="openAddItemModal()" class="text-[11px] bg-indigo-600 text-white px-2.5 py-1 rounded-xl font-bold hover:bg-indigo-500">+ إضافة صنف</button>
+                        </div>
+                        <div id="admin-menu-list" class="space-y-2 max-h-36 overflow-y-auto">
                             <!-- Populated via JS -->
                         </div>
                     </div>
                 </div>
 
-                <!-- Collector / Admin Aggregation View (Restricted to Admin & Assigned Collector) -->
+                <!-- Collector / Admin Aggregation View (Visible to Master Admin & Granted Admins) -->
                 <div id="collector-aggregation-card" class="bg-slate-900/90 border border-slate-800 p-4 rounded-3xl shadow-xl">
                     <div class="flex justify-between items-center mb-3">
                         <h3 class="font-black text-sm text-emerald-400 flex items-center gap-1.5">
-                            <span>📊</span> تجميعة أوردرات اليوم (خاص بالمسؤول)
+                            <span>📊</span> تجميعة أوردرات اليوم (خاص بالإدارة والأدامن)
                         </h3>
                         <span id="admin-date-badge" class="text-[11px] bg-slate-800 text-emerald-300 px-2 py-1 rounded-lg font-bold"></span>
                     </div>
@@ -150,11 +174,11 @@
                     </div>
                 </div>
 
-                <!-- Employee View when not collector -->
+                <!-- Employee View when not Admin -->
                 <div id="employee-dashboard-view" class="bg-slate-900/90 border border-slate-800 p-6 rounded-3xl shadow-xl text-center space-y-3">
                     <span class="text-3xl">☕</span>
                     <h3 class="font-bold text-sm text-slate-200">أهلاً بك في فريق العمل</h3>
-                    <p class="text-xs text-slate-400">التجميعة الكاملة وحسابات المشتريات تظهر فقط للمسؤول المحدد من قِبل الإدارة.</p>
+                    <p class="text-xs text-slate-400">التجميعة الكاملة وحسابات المشتريات تظهر فقط للمدير والأدامن المعتمدين.</p>
                 </div>
 
             </div>
@@ -208,7 +232,10 @@
             currentUser: JSON.parse(localStorage.getItem('keromina_user')) || null,
             menu: JSON.parse(localStorage.getItem('keromina_menu')) || DEFAULT_MENU,
             orders: JSON.parse(localStorage.getItem('keromina_orders')) || {},
-            collectorPhone: localStorage.getItem('keromina_collector_phone') || ''
+            masterPIN: localStorage.getItem('keromina_master_pin') || '1234',
+            adminPhones: JSON.parse(localStorage.getItem('keromina_admin_phones')) || [],
+            timeStart: localStorage.getItem('keromina_time_start') || '07:00',
+            timeEnd: localStorage.getItem('keromina_time_end') || '10:00'
         };
 
         const authForm = document.getElementById('auth-form');
@@ -223,7 +250,8 @@
             const phone = document.getElementById('auth-phone').value.trim();
             if(!name || !phone) return;
 
-            state.currentUser = { name, phone, isMasterAdmin: false };
+            const isAdmin = state.adminPhones.includes(phone);
+            state.currentUser = { name, phone, isMasterAdmin: false, isAdmin: isAdmin };
             localStorage.setItem('keromina_user', JSON.stringify(state.currentUser));
             
             let registeredUsers = JSON.parse(localStorage.getItem('keromina_users_list')) || [];
@@ -235,10 +263,15 @@
             initApp();
         });
 
-        window.loginAsMasterAdmin = function() {
-            state.currentUser = { name: 'المدير العام (Admin)', phone: 'master_admin', isMasterAdmin: true };
-            localStorage.setItem('keromina_user', JSON.stringify(state.currentUser));
-            initApp();
+        window.promptMasterAdminPIN = function() {
+            const enteredPIN = prompt('أدخل الرمز السري الخاص بالمدير العام (Master PIN):');
+            if (enteredPIN === state.masterPIN) {
+                state.currentUser = { name: 'المدير العام الرئيسي', phone: 'master_admin', isMasterAdmin: true, isAdmin: true };
+                localStorage.setItem('keromina_user', JSON.stringify(state.currentUser));
+                initApp();
+            } else if (enteredPIN !== null) {
+                alert('الرمز السري غير صحيح!');
+            }
         };
 
         window.logoutUser = function() {
@@ -261,8 +294,8 @@
             logoutBtn.classList.remove('hidden');
 
             let roleTitle = 'موظف';
-            if (state.currentUser.isMasterAdmin) roleTitle = '👑 المدير العام';
-            else if (state.currentUser.phone === state.collectorPhone) roleTitle = '🛒 مسؤول الجلب';
+            if (state.currentUser.isMasterAdmin) roleTitle = '👑 المدير الرئيسي';
+            else if (state.currentUser.isAdmin) roleTitle = '⭐ أدمن معتمد';
             userBadge.textContent = `${state.currentUser.name} (${roleTitle})`;
 
             renderStatusAndWindow();
@@ -295,6 +328,12 @@
             return now.toISOString().split('T')[0];
         }
 
+        function timeToMinutes(tStr) {
+            if(!tStr) return 0;
+            const parts = tStr.split(':');
+            return parseInt(parts[0]) * 60 + parseInt(parts[1]);
+        }
+
         function renderStatusAndWindow() {
             const banner = document.getElementById('status-banner');
             const dateBadge = document.getElementById('current-date-badge');
@@ -305,14 +344,28 @@
             const dateStr = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
             dateBadge.textContent = dateStr;
             if(adminDateBadge) adminDateBadge.textContent = dateStr;
+
             const isWeekend = (dayOfWeek === 5 || dayOfWeek === 6);
+
+            const hours = now.getHours();
+            const minutes = now.getMinutes();
+            const currMin = hours * 60 + minutes;
+            const startMin = timeToMinutes(state.timeStart);
+            const endMin = timeToMinutes(state.timeEnd);
+
+            const isTimeWindowOpen = currMin >= startMin && currMin <= endMin;
+
             if (isWeekend) {
                 banner.className = "p-3.5 rounded-2xl text-xs font-bold flex justify-between items-center bg-amber-950/60 text-amber-300 border border-amber-500/30";
                 banner.innerHTML = `<span>🏖️ اليوم عطلة رسمية (الجمعة والسبت). لا يوجد طلب فطار.</span>`;
                 if(submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('opacity-50', 'cursor-not-allowed'); }
+            } else if (!isTimeWindowOpen && !state.currentUser.isMasterAdmin) {
+                banner.className = "p-3.5 rounded-2xl text-xs font-bold flex justify-between items-center bg-rose-950/60 text-rose-300 border border-rose-500/30";
+                banner.innerHTML = `<span>🔴 باب الطلب مغلق الآن (متاح من ${state.timeStart} حتى ${state.timeEnd})</span>`;
+                if(submitBtn) { submitBtn.disabled = true; submitBtn.classList.add('opacity-50', 'cursor-not-allowed'); }
             } else {
                 banner.className = "p-3.5 rounded-2xl text-xs font-bold flex justify-between items-center bg-emerald-950/60 text-emerald-300 border border-emerald-500/30";
-                banner.innerHTML = `<span>🟢 نظام الطلب متاح (أيام العمل من الأحد للخميس)</span><span class="bg-emerald-600 text-white px-2 py-0.5 rounded-md text-[10px]">مفتوح الآن</span>`;
+                banner.innerHTML = `<span>🟢 باب الطلب مفتوح (${state.timeStart} - ${state.timeEnd})</span><span class="bg-emerald-600 text-white px-2 py-0.5 rounded-md text-[10px]">متاح الآن</span>`;
                 if(submitBtn) { submitBtn.disabled = false; submitBtn.classList.remove('opacity-50', 'cursor-not-allowed'); }
             }
         }
@@ -414,49 +467,64 @@
         }
 
         function renderDashboardPermissions() {
-            const adminControlsCard = document.getElementById('admin-controls-card');
+            const masterAdminControlsCard = document.getElementById('master-admin-controls-card');
             const collectorAggregationCard = document.getElementById('collector-aggregation-card');
             const employeeDashboardView = document.getElementById('employee-dashboard-view');
+            
             const isMasterAdmin = state.currentUser?.isMasterAdmin;
-            const isCollector = (state.currentUser?.phone === state.collectorPhone && state.collectorPhone !== '');
+            const isAdmin = state.currentUser?.isAdmin;
 
             if (isMasterAdmin) {
-                adminControlsCard.classList.remove('hidden');
+                masterAdminControlsCard.classList.remove('hidden');
                 collectorAggregationCard.classList.remove('hidden');
                 employeeDashboardView.classList.add('hidden');
-                renderAdminControls();
+                renderMasterAdminControls();
                 renderDailyAggregation();
-            } else if (isCollector) {
-                adminControlsCard.classList.add('hidden');
+            } else if (isAdmin) {
+                masterAdminControlsCard.classList.add('hidden');
                 collectorAggregationCard.classList.remove('hidden');
                 employeeDashboardView.classList.add('hidden');
                 renderDailyAggregation();
             } else {
-                adminControlsCard.classList.add('hidden');
+                masterAdminControlsCard.classList.add('hidden');
                 collectorAggregationCard.classList.add('hidden');
                 employeeDashboardView.classList.remove('hidden');
             }
         }
 
-        function renderAdminControls() {
-            const select = document.getElementById('collector-select');
+        function renderMasterAdminControls() {
+            document.getElementById('time-start').value = state.timeStart;
+            document.getElementById('time-end').value = state.timeEnd;
+
+            const rolesList = document.getElementById('users-roles-list');
             let registeredUsers = JSON.parse(localStorage.getItem('keromina_users_list')) || [];
-            if (state.currentUser && !state.currentUser.isMasterAdmin && !registeredUsers.some(u => u.phone === state.currentUser.phone)) {
-                registeredUsers.push({ name: state.currentUser.name, phone: state.currentUser.phone });
+            
+            if (registeredUsers.length === 0) {
+                rolesList.innerHTML = `<div class="text-[11px] text-slate-400">لا يوجد موظفين مسجلين في النظام بعد.</div>`;
+            } else {
+                let html = '';
+                registeredUsers.forEach(u => {
+                    const isAdmin = state.adminPhones.includes(u.phone);
+                    html += `
+                        <div class="flex items-center justify-between p-2 bg-slate-900 border border-slate-700/80 rounded-xl text-xs">
+                            <div>
+                                <span class="font-bold text-slate-200">${u.name}</span>
+                                <span class="text-[10px] text-slate-400 block">${u.phone}</span>
+                            </div>
+                            <button type="button" onclick="toggleUserAdmin('${u.phone}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${isAdmin ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/50' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}">
+                                ${isAdmin ? '⭐ أدمن (إلغاء)' : '+ تعيين كـ أدمن'}
+                            </button>
+                        </div>
+                    `;
+                });
+                rolesList.innerHTML = html;
             }
-            localStorage.setItem('keromina_users_list', JSON.stringify(registeredUsers));
-            let optionsHtml = `<option value="">-- اختر الشخص المسؤول عن جلب الفطار --</option>`;
-            registeredUsers.forEach(u => {
-                const selected = u.phone === state.collectorPhone ? 'selected' : '';
-                optionsHtml += `<option value="${u.phone}" ${selected}>${u.name} (${u.phone})</option>`;
-            });
-            select.innerHTML = optionsHtml;
 
             const list = document.getElementById('admin-menu-list');
             list.innerHTML = '';
             state.menu.forEach(item => {
                 const div = document.createElement('div');
-                div.className = "flex items-center justify-between p-2.5 bg-slate-800/60 border border-slate-700/60 rounded-xl text-xs";
+                div.className = "flex items-center justify-between p-2 bg-slate-900 border border-slate-700/80 rounded-xl text-xs";
                 div.innerHTML = `
                     <div>
                         <span class="font-bold text-slate-200">${item.name}</span>
@@ -468,12 +536,36 @@
             });
         }
 
-        window.saveCollector = function() {
-            const select = document.getElementById('collector-select');
-            state.collectorPhone = select.value;
-            localStorage.setItem('keromina_collector_phone', state.collectorPhone);
-            alert('تم تعيين المسؤول عن جلب الفطار بنجاح!');
-            renderDashboardPermissions();
+        window.saveTimeWindow = function() {
+            const start = document.getElementById('time-start').value;
+            const end = document.getElementById('time-end').value;
+            if(!start || !end) return;
+            state.timeStart = start;
+            state.timeEnd = end;
+            localStorage.setItem('keromina_time_start', start);
+            localStorage.setItem('keromina_time_end', end);
+            alert('تم حفظ توقيت بداية ونهاية الطلب الجديد بنجاح!');
+            renderStatusAndWindow();
+        };
+
+        window.saveMasterPIN = function() {
+            const pinInput = document.getElementById('new-master-pin').value.trim();
+            if(!pinInput) return;
+            state.masterPIN = pinInput;
+            localStorage.setItem('keromina_master_pin', pinInput);
+            alert('تم تغيير الرمز السري للمدير الرئيسي بنجاح!');
+            document.getElementById('new-master-pin').value = '';
+        };
+
+        window.toggleUserAdmin = function(phone) {
+            let index = state.adminPhones.indexOf(phone);
+            if (index > -1) {
+                state.adminPhones.splice(index, 1);
+            } else {
+                state.adminPhones.push(phone);
+            }
+            localStorage.setItem('keromina_admin_phones', JSON.stringify(state.adminPhones));
+            renderMasterAdminControls();
         };
 
         window.openAddItemModal = function() {
@@ -498,7 +590,7 @@
             localStorage.setItem('keromina_menu', JSON.stringify(state.menu));
             closeAddItemModal();
             renderMenu();
-            renderAdminControls();
+            renderMasterAdminControls();
         });
 
         window.deleteMenuItem = function(id) {
@@ -506,7 +598,7 @@
                 state.menu = state.menu.filter(i => i.id !== id);
                 localStorage.setItem('keromina_menu', JSON.stringify(state.menu));
                 renderMenu();
-                renderAdminControls();
+                renderMasterAdminControls();
             }
         };
 
@@ -540,7 +632,7 @@
             html += `</ul>`;
             html += `<div class="mt-3 pt-2 border-t border-emerald-500/30 font-black text-emerald-300 text-sm flex justify-between"><span>المبلغ الإجمالي الكلي:</span> <span>${grandTotal} ج.م</span></div>`;
             html += `</div>`;
-            html += `<div class="font-black text-slate-300 mb-2 text-xs">👤 تفاصيل طلبات كل موظف (لالمحاسبة والتحصيل):</div>`;
+            html += `<div class="font-black text-slate-300 mb-2 text-xs">👤 تفاصيل طلبات كل موظف (للمحاسبة والتحصيل):</div>`;
             html += `<div class="space-y-2">`;
             phones.forEach(phone => {
                 const order = dayOrders[phone];
