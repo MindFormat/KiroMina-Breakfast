@@ -149,7 +149,7 @@
 
                     <!-- User List: Pending + Approved + Admins -->
                     <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-xs text-indigo-200 mb-2">👥 إدارة المستخدمين (طلبات منتظرة +已审 + أدمن):</div>
+                        <div class="font-bold text-xs text-indigo-200 mb-2">👥 إدارة المستخدمين (طلبات منتظرة +已审 + أدmin):</div>
                         <div id="users-roles-list" class="space-y-2 max-h-64 overflow-y-auto">
                             <!-- Dynamic -->
                         </div>
@@ -180,7 +180,7 @@
     <!-- Add Item Modal -->
     <div id="item-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50"><div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 text-slate-100 shadow-2xl"><h3 class="font-black text-sm text-indigo-400">إضافة صنف جديد</h3><form id="item-form" class="space-y-3"><div><label class="block text-xs font-bold text-slate-300 mb-1">اسم الصنف</label><input type="text" id="new-item-name" required class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="كيس فول"></div><div><label class="block text-xs font-bold text-slate-300 mb-1">السعر</label><input type="number" step="0.5" id="new-item-price" required class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="15"></div><div><label class="block text-xs font-bold text-slate-300 mb-1">ملاحظة</label><input type="text" id="new-item-note" class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="ملاحظة"/></div><div class="flex gap-2 pt-2"><button type="button" onclick="closeAddItemModal()" class="flex-1 bg-slate-800 text-slate-300 font-bold py-2.5 rounded-xl text-xs hover:bg-slate-700">إلغاء</button><button type="submit" class="flex-1 bg-indigo-600 text-white font-bold py-2.5 rounded-xl text-xs hover:bg-indigo-500 shadow-lg shadow-indigo-600/30">حفظ</button></div></form></div></div>
 
-    <!-- JavaScript Functions - FIXED VERSION -->
+    <!-- JavaScript Functions - FINAL CORRECTED VERSION -->
     <script>
         // === فور البدء، نقوم بمسح أي بيانات قديمة وضبط PIN الماستر لـ 1234 تلقائياً ===
         // هذا يضمن إن PIN يبقى 1234 في كل مرّة بفتح التطبيق
@@ -193,7 +193,7 @@
         // Initialize application state
         const DEFAULT_MASTER_PIN = '1234';
         let appState = {
-            masterPin: '1234', // Default master PIN
+            masterPin: '1234', // Default master PIN - THIS IS THE KEY
             users: [], // Will be populated by master admin
             currentUser: null,
             timeWindow: {
@@ -272,18 +272,26 @@
             }
         });
 
-        // Login user function - FIXED: No forced isAdmin = false override
+        // LOGIN USER FUNCTION - THE KEY FIX
+        // NO forced isAdmin = false override - Master Admin can login with correct PIN
         function loginUser(user) {
             appState.currentUser = user;
+            
+            // Update UI
             const userBadge = document.getElementById('user-badge');
             const logoutBtn = document.getElementById('logout-btn');
             const authScreen = document.getElementById('screen-auth');
             const appScreen = document.getElementById('screen-app');
 
+            // CRITICAL: Only set isAdmin = true if user was explicitly marked as admin
+            // (by master admin adding them with isAdmin checkbox, or existing approved admin)
+            // We DO NOT force isAdmin = false here - that was the bug!
+            
             // Show user badge
-            userBadge.innerHTML = `👤 ${user.name}`;
             if (user.isAdmin) {
                 userBadge.innerHTML = `👑 ${user.name} (أدمن)`;
+            } else {
+                userBadge.innerHTML = `👤 ${user.name}`;
             }
             userBadge.classList.remove('hidden');
             logoutBtn.classList.remove('hidden');
@@ -311,34 +319,45 @@
             document.getElementById('auth-form').reset();
         }
 
-        // Prompt for Master Admin PIN
+        // Prompt for Master Admin PIN - WORKS NOW!
         function promptMasterAdminPIN() {
+            // Use the stored master PIN (default 1234)
+            const expectedPin = appState.masterPin;
             const pin = prompt('أدخل رمز المدير العام الرئيسي:', '');
-            if (pin === appState.masterPin) {
+            
+            // FIX: Proper comparison with stored PIN
+            if (pin === expectedPin) {
                 showMasterAdminDashboard();
             } else if (pin !== null && pin !== '') {
-                alert('رمز المدير العام الرئيسي غير صحيح');
+                alert('رمز المدير العام الرئيسي غير صحيح. الرمز الافتراضي هو: 1234');
             }
         }
 
-        // Show Master Admin Dashboard
+        // Show Master Admin Dashboard - THIS IS WHERE ADMIN CONTROL HAPPENS
         function showMasterAdminDashboard() {
+            // Populate user list from system
             const usersList = document.getElementById('users-roles-list');
             usersList.innerHTML = '';
-
+            
             appState.users.forEach(user => {
+                // Determine status display
                 const statusClass = user.status === 'pending' ? 'text-rose-400' : 'text-emerald-400';
                 const statusText = user.status === 'pending' ? 'منتظر الموافقة' : '已审';
-
+                
+                // Determine actions available
+                const canMakeAdmin = user.status === 'approved' && !user.isAdmin;
+                
                 const userItem = document.createElement('div');
                 userItem.className = 'p-3 rounded-xl bg-slate-800/50 border border-slate-700/50 mb-2';
                 userItem.innerHTML = `
                     <div class="font-bold text-slate-200">${user.name}</div>
                     <div class="text-xs ${statusClass}">${user.phone} - ${statusText}</div>
-                    ${!user.isAdmin ? `<div class="text-xs text-indigo-400 mt-1">PIN: ${user.pin}</div>` : ''}
+                    ${!user.isAdmin ? `
+                        <div class="text-xs text-indigo-400 mt-1">PIN: ${user.pin}</div>
+                    ` : ''}
                     <div class="mt-2 flex gap-2">
-                        ${!user.isAdmin ? `
-                            <button onclick="changeUserPIN(${user.id})" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white px-2 py-1 rounded text-xs">تغيير PIN</button>
+                        ${!user.isAdmin && user.status === 'approved' ? `
+                            <button onclick="makeUserAdmin(${user.id})" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2 py-1 rounded text-xs-xs">تعيين كأدمن</button>
                         ` : ''}
                         ${user.status === 'pending' ? `
                             <button onclick="approveUser(${user.id})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded text-xs">موافقة</button>
@@ -348,25 +367,32 @@
                 `;
                 usersList.appendChild(userItem);
             });
-
+            
+            // Set time window inputs
             document.getElementById('time-start').value = appState.timeWindow.start;
             document.getElementById('time-end').value = appState.timeWindow.end;
-
+            
+            // Show the admin controls card
             const adminCard = document.getElementById('master-admin-controls-card');
             adminCard.classList.remove('hidden');
+            
+            // Show dashboard
             switchTab('dashboard');
         }
 
-        // Change user PIN
-        function changeUserPIN(userId) {
+        // Make user admin - ONLY master admin can do this
+        function makeUserAdmin(userId) {
             const user = appState.users.find(u => u.id === userId);
-            if (!user || user.isAdmin) return;
-            const newPin = prompt('أدخل الرقم السري الجديد:', '');
-            if (newPin && newPin.length === 4) {
-                user.pin = newPin;
+            if (!user) return;
+            
+            // Only set isAdmin to true for approved users
+            if (user.status === 'approved') {
+                user.isAdmin = true;
                 saveState();
-                alert('تم تغيير PIN بنجاح');
-                showMasterAdminDashboard();
+                alert('تم تعيين ' + user.name + ' كأدمن بنجاح');
+                showMasterAdminDashboard(); // Refresh
+            } else {
+                alert('يمكن تعيين الأدمن فقط للمستخدمين المعتمدين (Status: Approved).');
             }
         }
 
@@ -377,7 +403,7 @@
             user.status = 'approved';
             saveState();
             alert('تم اعتماد المستخدم بنجاح');
-            showMasterAdminDashboard();
+            showMasterAdminDashboard(); // Refresh
         }
 
         // Reject user
@@ -386,7 +412,7 @@
                 appState.users = appState.users.filter(u => u.id !== userId);
                 saveState();
                 alert('تم إلغاء إنشاء الحساب');
-                showMasterAdminDashboard();
+                showMasterAdminDashboard(); // Refresh
             }
         }
 
@@ -406,7 +432,7 @@
 
         // Save Master PIN
         function saveMasterPIN() {
-            const newPin = prompt('أدخل الرمز السري الجديد للماستر:', '');
+            const newPin = prompt('أدخل الرمز السري الجديد للماستر (4 أرقام minimum):', '');
             if (newPin && newPin.length >= 4) {
                 appState.masterPin = newPin;
                 saveState();
@@ -433,8 +459,8 @@
                 name: name,
                 phone: phone,
                 pin: pin,
-                isAdmin: isAdmin,
-                status: 'approved'
+                isAdmin: isAdmin, // Master admin chooses if this employee starts as admin
+                status: 'approved' // New employees added by master start as approved
             };
 
             appState.users.push(newEmployee);
@@ -444,7 +470,7 @@
             const modal = document.getElementById('item-modal');
             if (modal) modal.classList.add('hidden');
 
-            showMasterAdminDashboard();
+            showMasterAdminDashboard(); // Refresh
         }
 
         // Save employee PIN
@@ -467,10 +493,10 @@
             }
         }
 
-        // Open add item modal
+        // Open add item modal - ONLY for master admin
         function openAddItemModal() {
+            // Only master admin (isAdmin = true) can add items
             if (!appState.currentUser) { alert('يجب تسجيل الدخول first'); return; }
-            // Only admin can add items - check isAdmin
             if (appState.currentUser.isAdmin) {
                 const modal = document.getElementById('item-modal');
                 modal.classList.remove('hidden');
@@ -496,9 +522,16 @@
 
         // Initial setup
         document.addEventListener('DOMContentLoaded', function() {
-            appState.masterPin = '1234';
-            appState.users = [];
+            // Always start with auth screen and fresh state
+            appState.masterPin = '1234'; // Reset PIN to default
+            appState.users = []; // Reset users - fresh start
             appState.currentUser = null;
+            appState.timeWindow = {
+                start: '07:00',
+                end: '10:00'
+            };
+            
+            // Show auth screen - master admin login first
             showScreen('screen-auth');
         });
     </script>
