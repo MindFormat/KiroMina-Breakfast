@@ -1,551 +1,136 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>كيرومينا فطار الشغل - Keromina Computer Systems</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-    <link rel="manifest" href="manifest.json">
-    <style>
-        body { font-family: 'Cairo', sans-serif; }
-        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فطار كيرومينا</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3ef;--card:#fff;--ink:#14241c;--soft:#5d7066;--line:#d5dfd8;--main:#176b45;--warn:#b3361f}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1b15;--card:#17271f;--ink:#e8f1eb;--soft:#9bb0a4;--line:#2b4136;--main:#2f9c68;--warn:#f07a63}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,sans-serif;font-size:15px}
+main{max-width:480px;margin:auto;padding:14px}
+h1{font-size:22px;margin:4px 0;font-weight:900}h2{font-size:16px;margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+input,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:9px 12px;background:var(--card);color:var(--ink)}
+input:not([type=checkbox]){width:100%;margin-bottom:8px}
+button{cursor:pointer;font-weight:700}.go{background:var(--main);color:#fff;border-color:var(--main);width:100%}
+.bad{color:var(--warn)}.soft{color:var(--soft);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row input[type=number]{width:70px;margin:0}
+#msg{position:fixed;bottom:12px;inset-inline:12px;background:var(--ink);color:var(--bg);padding:10px;border-radius:10px;text-align:center}
+#msg:empty{display:none}
+</style>
 </head>
-<body class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 min-h-screen text-slate-100 flex flex-col">
+<body>
+<main id="app"></main>
+<div id="msg" role="status"></div>
+<script>
+// الصق هنا لينك الـ Web app اللي آخره /exec
+const API_URL = 'https://script.google.com/macros/s/AKfycbxHRJ1vYFVvVXJsiap3qHkkB_RVzC650yF9G2MrDECms7hv5hr_gUQ4LpqJthUjgX-r/exec';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+// يحول الأرقام العربي لإنجليزي
+const digits = s => s.trim().replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632);
+const val = id => digits($(id).value);
+let auth = null, S = null, busy = false, timer;
+try { auth = JSON.parse(localStorage.getItem('kauth')); } catch (e) {}
 
-    <!-- Top Navbar -->
-    <header class="bg-slate-900/80 border-b border-slate-800 sticky top-0 z-40 backdrop-blur-md">
-        <div class="max-w-md mx-auto px-4 py-3 flex justify-between items-center">
-            <div class="flex items-center gap-2">
-                <span class="text-xl">🏢</span>
-                <div>
-                    <h1 class="text-sm font-black tracking-tight text-white">Keromina Computer Systems</h1>
-                    <p class="text-[10px] text-indigo-400 font-semibold">نظام طلبات الفطار اليومي</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <div id="user-badge" class="hidden text-xs bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 px-2.5 py-1 rounded-full font-bold"></div>
-                <button onclick="logoutUser()" id="logout-btn" class="hidden text-[10px] bg-rose-600/30 text-rose-300 border border-rose-500/30 px-2 py-1 rounded-lg font-bold hover:bg-rose-600/50 transition">خروج</button>
-            </div>
-        </div>
-    </header>
+function say(t) { $('msg').textContent = t; clearTimeout(timer); timer = setTimeout(() => $('msg').textContent = '', 3500); }
 
-    <!-- Main Container -->
-    <main class="max-w-md mx-auto w-full p-4 flex-1 flex flex-col pb-20">
+function call(action, data, done, who = auth) {
+  if (busy) return;
+  busy = true; say('لحظة...');
+  fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, data, ...who }) })
+    .then(res => res.json())
+    .then(r => {
+      busy = false;
+      if (!r.ok) { say(r.error); if (action === 'state') logout(); return; }
+      $('msg').textContent = '';
+      if (r.state) { auth = who; S = r.state; if (action === 'myPin') auth.pin = data.pin; save(); render(); }
+      if (done) say(done);
+    })
+    .catch(() => { busy = false; say('مفيش اتصال، حاول تاني'); });
+}
+function save() { try { localStorage.setItem('kauth', JSON.stringify(auth)); } catch (e) {} }
+function logout() { auth = S = null; save(); render(); }
 
-        <!-- 1. AUTH SCREEN -->
-        <section id="screen-auth" class="my-auto glass-card p-6 rounded-3xl shadow-2xl border border-slate-700/50 text-slate-800">
-            <div class="text-center mb-6">
-                <div class="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-2xl mx-auto flex items-center justify-center text-xl font-black shadow-inner">K</div>
-                <h2 class="text-lg font-black mt-3 text-slate-900">مرحباً بك في كيرومينا</h2>
-                <p class="text-xs text-slate-500 mt-0.5">سجل حسابك الشخصي للبدء في طلب الفطار</p>
-            </div>
-            <form id="auth-form" class="space-y-4">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل</label>
-                    <input type="text" id="auth-name" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="مثال: أحمد محمد">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف (معرف الحساب)</label>
-                    <input type="tel" id="auth-phone" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" placeholder="010xxxxxxxx">
-                </div>
-                <button type="submit" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 transition text-sm shadow-lg shadow-indigo-600/30">
-                    إنشاء الحساب / دخول 🚀
-                </button>
-            </form>
-            <div class="mt-4 text-center">
-                <button type="button" onclick="promptMasterAdminPIN()" class="text-[11px] text-indigo-600 font-bold hover:underline cursor-pointer">
-                    🔑 دخول المدير العام الرئيسي (Master Admin)
-                </button>
-            </div>
-        </section>
+const card = (title, body) => `<section><h2>${title}</h2>${body}</section>`;
+const btn = (label, act, arg = '', cls = '') => `<button class="${cls}" data-act="${act}" data-arg="${esc(arg)}">${label}</button>`;
+const field = (id, label, extra = '') => `<label class="soft" for="${id}">${label}</label><input id="${id}" ${extra}>`;
+const sum = items => items.reduce((t, i) => t + i.price * i.qty, 0);
 
-        <!-- 2. APP DASHBOARD -->
-        <section id="screen-app" class="hidden flex-1 flex flex-col space-y-4">
+function render() {
+  if (!S) {
+    $('app').innerHTML = '<h1>فطار كيرومينا</h1>' +
+      card('دخول الموظفين', field('phone', 'رقم الموبايل', 'type="tel"') + field('pin', 'الرقم السري', 'type="password" inputmode="numeric"') + btn('دخول', 'login', '', 'go')) +
+      card('موظف جديد', field('rname', 'الاسم') + field('rphone', 'رقم الموبايل', 'type="tel"') + btn('سجل حسابي', 'register', '', 'go')) +
+      card('المدير العام', field('mpin', 'رمز المدير', 'type="password" inputmode="numeric"') + btn('دخول المدير', 'master'));
+    return;
+  }
+  const { me } = S;
+  let h = `<div class="row"><h1>${esc(me.name)}</h1><span>${btn('تحديث', 'refresh')} ${btn('خروج', 'logout')}</span></div>
+    <div class="${S.open ? '' : 'bad'}">${S.date}، الطلب ${S.open ? 'مفتوح' : 'مقفول'} (من ${S.settings.start} إلى ${S.settings.end})</div>`;
+  if (me.defaultPin) h += '<p class="bad">رقمك السري لسه 1234، غيره من تحت دلوقتي.</p>';
 
-            <!-- Day & Window Status Banner -->
-            <div id="status-banner" class="p-3.5 rounded-2xl text-xs font-bold flex justify-between items-center shadow-lg border">
-                <!-- Dynamic status inserted here -->
-            </div>
+  if (!me.master) {
+    const mine = S.myOrder?.items || [];
+    h += card('طلبك النهارده', S.menu.map(m => `<div class="row"><span>${esc(m.name)} <span class="soft">${m.price} ج.م</span></span>
+      <input type="number" min="0" max="20" data-qty="${m.id}" value="${mine.find(i => i.name === m.name)?.qty || 0}" aria-label="${esc(m.name)}"></div>`).join('') +
+      field('note', 'ملاحظة', `value="${esc(S.myOrder?.note)}"`) +
+      `<p>إجمالي طلبك المحفوظ: <b>${sum(mine)} ج.م</b></p>` + (S.open ? btn('حفظ الطلب', 'order', '', 'go') + '<p class="soft">عشان تلغي، خلي كل الكميات صفر واحفظ.</p>' : ''));
+  }
 
-            <!-- Tabs Navigation -->
-            <div id="app-tabs" class="grid grid-cols-2 bg-slate-800/80 p-1 rounded-2xl text-xs font-bold text-center gap-1 border border-slate-700">
-                <button type="button" onclick="switchTab('order')" id="tab-order" class="py-2.5 rounded-xl bg-indigo-600 text-white shadow-md transition">طلبي اليومي</button>
-                <button type="button" onclick="switchTab('dashboard')" id="tab-dashboard" class="py-2.5 rounded-xl text-slate-400 hover:text-white transition">لوحة الطلبات والإدارة</button>
-            </div>
+  if (me.admin) {
+    const totals = {};
+    S.orders.forEach(o => o.items.forEach(i => totals[i.name] = (totals[i.name] || 0) + i.qty));
+    h += card('تجميعة النهارده',
+      Object.entries(totals).map(([n, q]) => `<div class="row"><span>${esc(n)}</span><b>${q}</b></div>`).join('') +
+      S.orders.map(o => `<div class="row"><span>${esc(o.name)}: ${o.items.map(i => esc(i.name) + ' ×' + i.qty).join('، ')} <span class="soft">${esc(o.note)}</span></span><b>${sum(o.items)} ج.م</b></div>`).join('') +
+      `<p>الإجمالي: <b>${S.orders.reduce((t, o) => t + sum(o.items), 0)} ج.م</b></p>` +
+      btn('ابعت التجميعة واتساب', 'share') + ' ' + btn('ابعت تذكير بالطلب', 'remind'));
+  }
 
-            <!-- TAB 1: ORDER SCREEN -->
-            <div id="view-order" class="space-y-4 flex-1">
-                <div class="bg-slate-900/90 border border-slate-800 p-4 rounded-3xl shadow-xl backdrop-blur-md">
-                    <div class="flex justify-between items-center mb-3">
-                        <h3 class="font-black text-sm text-slate-200 flex items-center gap-1.5">
-                            <span>🥐</span> قائمة الفطار المتاحة
-                        </h3>
-                        <span id="current-date-badge" class="text-[11px] bg-slate-800 text-indigo-300 px-2.5 py-1 rounded-lg font-bold border border-slate-700"></span>
-                    </div>
-                    <form id="order-form" class="space-y-3">
-                        <div id="menu-items-container" class="space-y-2.5 max-h-72 overflow-y-auto pl-1">
-                            <!-- Populated via JS -->
-                        </div>
-                        <div class="pt-3 border-t border-slate-800 flex justify-between items-center">
-                            <span class="text-sm font-bold text-slate-400">إجمالي طلبك:</span>
-                            <span id="live-total" class="text-base font-black text-emerald-400">0 ج.م</span>
-                        </div>
-                        <button type="submit" id="submit-order-btn" class="w-full bg-emerald-600 text-white font-black py-3 rounded-2xl hover:bg-emerald-500 transition text-sm shadow-lg shadow-emerald-600/30">
-                            تأكيد الطلب اليومي ✨
-                        </button>
-                    </form>
-                </div>
+  if (me.master) {
+    h += card('الموظفين', S.users.map(u => `<div class="row"><span><b>${esc(u.name)}</b><br><span class="soft">${esc(u.phone)}، الكود: ${esc(u.pin)}${u.admin ? '، أدمن' : ''}${u.approved ? '' : '، <span class="bad">مستني موافقة</span>'}</span></span>
+      <span>${u.approved ? '' : btn('موافقة', 'approve', u.phone)} ${btn('تعديل', 'edit', u.phone)} ${btn('تصفير الكود', 'reset', u.phone)} ${btn('مسح', 'delUser', u.phone, 'bad')}</span></div>`).join('') || '<p class="soft">لسه مفيش موظفين.</p>');
+    h += card('<span id="ftitle">إضافة موظف</span>', field('uname', 'الاسم') + field('uphone', 'الموبايل', 'type="tel"') + field('upin', 'الكود', 'value="1234"') +
+      '<label><input type="checkbox" id="uadmin"> أدمن (يشوف التجميعة)</label><br><br>' + btn('حفظ الموظف', 'saveUser', '', 'go'));
+    h += card('الأصناف', S.menu.map(m => `<div class="row"><span>${esc(m.name)}، ${m.price} ج.م</span>${btn('مسح', 'delItem', m.id, 'bad')}</div>`).join('') +
+      '<br>' + field('iname', 'صنف جديد') + field('iprice', 'السعر', 'type="number" step="0.5"') + btn('إضافة الصنف', 'addItem', '', 'go'));
+    h += card('مواعيد الطلب', field('start', 'من', `type="time" value="${S.settings.start}"`) + field('end', 'إلى', `type="time" value="${S.settings.end}"`) + btn('حفظ المواعيد', 'window', '', 'go'));
+  }
+  h += card('تغيير رقمك السري', field('newpin', 'الرقم الجديد (4 إلى 8 أرقام)', 'type="password" inputmode="numeric"') + btn('تغيير الرقم', 'myPin'));
+  $('app').innerHTML = h;
+}
 
-                <!-- PIN Change Section -->
-                <div class="bg-indigo-950/60 border border-indigo-500/30 p-4 rounded-3xl shadow-xl backdrop-blur-md space-y-4">
-                    <div class="font-bold text-xs text-indigo-300 mb-2">🔐 تغيير رقمك السري (PIN):</div>
-                    <div class="flex gap-2">
-                        <input type="password" id="emp-new-pin" class="flex-1 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2" placeholder="الرقم السري الجديد">
-                        <button type="button" onclick="saveEmployeePIN()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold">تغيير</button>
-                    </div>
-                </div>
+let editing = null;
+const user = p => S.users.find(u => u.phone === p);
+const wa = t => window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
+const acts = {
+  login: () => call('state', {}, '', { phone: val('phone'), pin: val('pin') }),
+  master: () => call('state', {}, '', { phone: 'master', pin: val('mpin') }),
+  register: () => call('register', { name: $('rname').value }, 'اتسجلت. بعد موافقة المدير ادخل بالكود 1234', { phone: val('rphone') }),
+  refresh: () => call('state', {}),
+  logout,
+  order: () => call('order', { note: $('note').value, qty: Object.fromEntries([...document.querySelectorAll('[data-qty]')].map(i => [i.dataset.qty, i.value])) }, 'طلبك اتحفظ'),
+  myPin: () => call('myPin', { pin: val('newpin') }, 'الرقم السري اتغير'),
+  saveUser: () => call('saveUser', { name: $('uname').value, phone: val('uphone'), pin: val('upin'), admin: $('uadmin').checked, approved: true, isNew: editing !== val('uphone') }, 'تم حفظ الموظف'),
+  edit: p => { const u = user(p); editing = p; $('uname').value = u.name; $('uphone').value = p; $('upin').value = u.pin; $('uadmin').checked = u.admin; $('ftitle').textContent = 'تعديل موظف'; $('uname').focus(); },
+  approve: p => call('saveUser', { ...user(p), approved: true }, 'تمت الموافقة'),
+  reset: p => confirm('ترجع الكود لـ 1234؟') && call('saveUser', { ...user(p), pin: '1234' }, 'الكود رجع 1234'),
+  delUser: p => confirm('تمسح الموظف ده؟') && call('deleteUser', { phone: p }, 'تم المسح'),
+  addItem: () => call('addItem', { name: $('iname').value, price: val('iprice') }, 'تمت الإضافة'),
+  delItem: id => confirm('تمسح الصنف؟') && call('deleteItem', { id: Number(id) }, 'تم المسح'),
+  window: () => call('window', { start: $('start').value, end: $('end').value }, 'تم حفظ المواعيد'),
+  share: () => wa('طلبات فطار ' + S.date + '\n' + S.orders.map(o => o.name + ': ' + o.items.map(i => i.name + ' ×' + i.qty).join('، ') + (o.note ? ' (' + o.note + ')' : '') + ' = ' + sum(o.items)).join('\n')),
+  remind: () => wa('متنساش تطلب فطارك قبل الساعة ' + S.settings.end)
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) acts[b.dataset.act](b.dataset.arg); });
 
-                <!-- Personal Summary -->
-                <div id="personal-summary" class="bg-indigo-950/60 border border-indigo-500/30 p-4 rounded-3xl hidden backdrop-blur-md">
-                    <h4 class="font-bold text-xs text-indigo-300 mb-2">طلبي المحفوظ لهذا اليوم:</h4>
-                    <div id="saved-order-details" class="text-xs text-slate-300 space-y-1"></div>
-                </div>
-            </div>
-
-            <!-- TAB 2: DASHBOARD & ADMIN SCREEN -->
-            <div id="view-dashboard" class="hidden space-y-4 flex-1">
-
-                <!-- Master Admin Controls -->
-                <div id="master-admin-controls-card" class="hidden bg-slate-900/90 border border-indigo-500/40 p-4 rounded-3xl shadow-xl space-y-4">
-                    <div class="flex justify-between items-center">
-                        <h3 class="font-black text-sm text-indigo-300 flex items-center gap-1.5">
-                            <span>👑</span> لوحة تحكم المدير العام الرئيسي (Master Admin)
-                        </h3>
-                    </div>
-
-                    <!-- Time Window -->
-                    <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-xs text-indigo-200">⏰ ضبط توقيت بداية ونهاية الطلب اليومي:</div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label class="block text-[10px] text-slate-400 mb-1">وقت البداية</label><input type="time" id="time-start" class="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5"></div>
-                            <div><label class="block text-[10px] text-slate-400 mb-1">وقت النهاية</label><input type="time" id="time-end" class="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5"></div>
-                        </div>
-                        <button type="button" onclick="saveTimeWindow()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl text-xs font-bold shadow-sm">حفظ التوقيت</button>
-                    </div>
-
-                    <!-- Master PIN Change -->
-                    <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-xs text-indigo-200">🔑 تغيير رمز الدخول السري (Master PIN):</div>
-                        <div class="flex gap-2"><input type="password" id="new-master-pin" class="flex-1 bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-3 py-2" placeholder="رمز سري جديد"/><button type="button" onclick="saveMasterPIN()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-xl text-xs font-bold">تغيير الرمز</button></div>
-                    </div>
-
-                    <!-- Add New Employee -->
-                    <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-xs text-indigo-200">➕ إضافة موظف جديد (اختياري للماستر):</div>
-                        <div class="grid grid-cols-2 gap-2"><div><label class="block text-[10px] text-slate-400 mb-1">الاسم</label><input type="text" id="new-emp-name" class="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5" placeholder="اسم"></div><div><label class="block text-[10px] text-slate-400 mb-1">الهاتف</label><input type="tel" id="new-emp-phone" class="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5" placeholder="Phone"></div><div><label class="block text-[10px] text-slate-400 mb-1">كود سري</label><input type="password" id="new-emp-pin" class="w-full bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5" placeholder="PIN"/></div><div><label class="block text-[10px] text-slate-400 mb-1">أدمن؟</label><input type="checkbox" id="new-emp-isadmin" class="w-4 h-4 text-emerald-600 rounded bg-slate-900 border-slate-700 focus:ring-emerald-500"/></div></div><button type="button" onclick="addNewEmployee()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-xl text-xs font-bold">إضافة</button>
-                    </div>
-
-                    <!-- User List: Pending + Approved + Admins -->
-                    <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
-                        <div class="font-bold text-xs text-indigo-200 mb-2">👥 إدارة المستخدمين (طلبات منتظرة +已审 + أدmin):</div>
-                        <div id="users-roles-list" class="space-y-2 max-h-64 overflow-y-auto">
-                            <!-- Dynamic -->
-                        </div>
-                    </div>
-
-                    <!-- Menu Items -->
-                    <div class="bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-2xl space-y-2">
-                        <div class="flex justify-between items-center mb-1"><span class="font-bold text-xs text-indigo-200">🍔 إدارة الأصناف:</span><button type="button" onclick="openAddItemModal()" class="text-[11px] bg-indigo-600 text-white px-2.5 py-1 rounded-xl font-bold hover:bg-indigo-500">+ إضافة صنف</button></div><div id="admin-menu-list" class="space-y-2 max-h-36 overflow-y-auto"></div></div>
-                    </div>
-
-                    <!-- WhatsApp Reminder -->
-                    <div class="bg-slate-800/60 border border-emerald-500/40 p-3.5 rounded-2xl space-y-2"><div class="font-bold text-xs text-emerald-200">📲 تذكير واتساب:</div><button type="button" onclick="sendWhatsAppReminder()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2"><span>📱</span> إرسال تذكير</button></div></div>
-
-                    <!-- Aggregation -->
-                    <div id="collector-aggregation-card" class="bg-slate-900/90 border border-slate-800 p-4 rounded-3xl shadow-xl"><div class="flex justify-between items-center mb-3"><h3 class="font-black text-sm text-emerald-400 flex items-center gap-1.5"><span>📊</span> التجميعة اليومي</span><span id="admin-date-badge" class="text-[11px] bg-slate-800 text-emerald-300 px-2 py-1 rounded-lg font-bold"></span></div><div id="daily-aggregation-content" class="space-y-3 text-xs"></div></div></div>
-
-                    <!-- Employee View -->
-                    <div id="employee-dashboard-view" class="bg-slate-900/90 border border-slate-800 p-6 rounded-3xl shadow-xl text-center space-y-3"><span class="text-3xl">☕</span><h3 class="font-bold text-sm text-slate-200">أهلاً بك في فريق العمل</h3><p class="text-xs text-slate-400">التجميعة تظهر للمدير والأدامن فقط.</p></div></div>
-
-                </div>
-
-            </div>
-
-        </section>
-
-    </main>
-
-    <!-- Add Item Modal -->
-    <div id="item-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4 z-50"><div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-sm w-full p-5 space-y-4 text-slate-100 shadow-2xl"><h3 class="font-black text-sm text-indigo-400">إضافة صنف جديد</h3><form id="item-form" class="space-y-3"><div><label class="block text-xs font-bold text-slate-300 mb-1">اسم الصنف</label><input type="text" id="new-item-name" required class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="كيس فول"></div><div><label class="block text-xs font-bold text-slate-300 mb-1">السعر</label><input type="number" step="0.5" id="new-item-price" required class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="15"></div><div><label class="block text-xs font-bold text-slate-300 mb-1">ملاحظة</label><input type="text" id="new-item-note" class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="ملاحظة"/></div><div class="flex gap-2 pt-2"><button type="button" onclick="closeAddItemModal()" class="flex-1 bg-slate-800 text-slate-300 font-bold py-2.5 rounded-xl text-xs hover:bg-slate-700">إلغاء</button><button type="submit" class="flex-1 bg-indigo-600 text-white font-bold py-2.5 rounded-xl text-xs hover:bg-indigo-500 shadow-lg shadow-indigo-600/30">حفظ</button></div></form></div></div>
-
-    <!-- JavaScript Functions - FINAL CORRECTED VERSION (NO FORCED isAdmin = false) -->
-    <script>
-        // === فور البدء، نقوم بمسح أي بيانات قديمة وضبط PIN الماستر لـ 1234 تلقائياً ===
-        // هذا يضمن إن PIN يبقى 1234 في كل مرّة بفتح التطبيق
-        localStorage.removeItem('keromina_masterPin');
-        localStorage.removeItem('keromina_users');
-        localStorage.removeItem('keromina_timeStart');
-        localStorage.removeItem('keromina_timeEnd');
-        localStorage.removeItem('keromina_currentUser');
-
-        // Initialize application state
-        const DEFAULT_MASTER_PIN = '1234';
-        let appState = {
-            masterPin: '1234', // Default master PIN - NO forced isAdmin = false
-            users: [], // Start empty - new users added by master admin
-            currentUser: null,
-            timeWindow: {
-                start: '07:00',
-                end: '10:00'
-            }
-        };
-
-        // Save state to localStorage
-        function saveState() {
-            localStorage.setItem('keromina_masterPin', appState.masterPin);
-            localStorage.setItem('keromina_users', JSON.stringify(appState.users));
-            localStorage.setItem('keromina_timeStart', appState.timeWindow.start);
-            localStorage.setItem('keromina_timeEnd', appState.timeWindow.end);
-        }
-
-        // Show screen function
-        function showScreen(screenId) {
-            document.querySelectorAll('section').forEach(section => {
-                section.classList.add('hidden');
-            });
-            const screen = document.getElementById(screenId);
-            if (screen) screen.classList.remove('hidden');
-        }
-
-        // Tab switching
-        function switchTab(tabName) {
-            document.querySelectorAll('#app-tabs button').forEach(btn => {
-                btn.classList.remove('bg-indigo-600', 'text-white');
-                btn.classList.add('text-slate-400');
-            });
-            const activeBtn = document.getElementById('tab-' + tabName);
-            if (activeBtn) {
-                activeBtn.classList.remove('text-slate-400');
-                activeBtn.classList.add('bg-indigo-600', 'text-white');
-            }
-            document.querySelectorAll('#view-order, #view-dashboard').forEach(view => {
-                view.classList.add('hidden');
-            });
-            const view = document.getElementById('view-' + tabName);
-            if (view) view.classList.remove('hidden');
-        }
-
-        // Authentication form submit - REGISTER NEW USER (pending approval)
-        document.getElementById('auth-form').addEventListener('submit', function(e) {
-            e.preventDefault();
-            const name = document.getElementById('auth-name').value.trim();
-            const phone = document.getElementById('auth-phone').value.trim();
-            if (!name || !phone) { alert('الرجاء تعبئة جميع الحقول'); return; }
-
-            // Check if user exists
-            const existingUser = appState.users.find(u => u.phone === phone);
-            if (existingUser) {
-                // User exists - verify PIN (for approved users only)
-                if (existingUser.status === 'approved') {
-                    const pin = prompt('أدخل كود PIN الخاص بحسابك:', '');
-                    if (pin === existingUser.pin) {
-                        loginUser(existingUser);
-                    } else {
-                        alert('كود PIN غير صحيح');
-                    }
-                } else {
-                    // User exists but is pending - cannot login
-                    alert('هذا الحسابPending للموافقة من الماستر أدmin.اسمي: ' + existingUser.name + '\nيمكنك الاتصال بالماستر أدmin لاعتماد الحساب.');
-                }
-            } else {
-                // NEW user - create pending account
-                const pendingUser = {
-                    id: Date.now(),
-                    name: name,
-                    phone: phone,
-                    pin: Math.floor(1000 + Math.random() * 9000).toString(), // Generate random 4-digit PIN
-                    isAdmin: false,
-                    status: 'pending',
-                    orders: []
-                };
-                
-                appState.users.push(pendingUser);
-                saveState();
-                alert('تم إنشاء الحساب بنجاح! بانتظار موافقة الماستر أدmin.\nرمزك السري: ' + pendingUser.pin + '\n\nيمكنكLogging in with this PIN, but your account will be pending until Master Admin approves it.');
-                loginUser(pendingUser);
-            }
-        });
-
-        // LOGIN USER FUNCTION - THE KEY FIX
-        // NO forced isAdmin = false override that breaks Master Admin login
-        // isAdmin is only set true when Master Admin explicitly adds employee with isAdmin checkbox
-        function loginUser(user) {
-            appState.currentUser = user;
-            
-            // Update UI
-            const userBadge = document.getElementById('user-badge');
-            const logoutBtn = document.getElementById('logout-btn');
-            const authScreen = document.getElementById('screen-auth');
-            const appScreen = document.getElementById('screen-app');
-            
-            // Determine badge text based on user type - NO FORCED isAdmin = false
-            if (user.isAdmin) {
-                userBadge.innerHTML = `👑 ${user.name} (أدمن)`;
-            } else {
-                userBadge.innerHTML = `👤 ${user.name}`;
-            }
-            userBadge.classList.remove('hidden');
-            logoutBtn.classList.remove('hidden');
-            
-            // Show appropriate screen
-            showScreen('screen-app');
-            
-            // Update dashboard based on user type
-            updateDashboard();
-        }
-
-        // Update dashboard based on user type
-        function updateDashboard() {
-            if (!appState.currentUser) return;
-            const personalSummary = document.getElementById('personal-summary');
-            if (personalSummary) {
-                personalSummary.classList.remove('hidden');
-                // Show user's PIN for regular users, or admin info for admins
-                if (appState.currentUser.isAdmin) {
-                    document.getElementById('saved-order-details').innerHTML = `<div>أهلاً ${appState.currentUser.name} (أدمن)</div><div>يمكنك إدارة جميع المستخدمين والإعدادات</div>`;
-                } else {
-                    document.getElementById('saved-order-details').innerHTML = `<div>أهلاً ${appState.currentUser.name}, رمز PINك: ${appState.currentUser.pin}</div>`;
-                }
-            }
-        }
-
-        // Logout function
-        function logoutUser() {
-            appState.currentUser = null;
-            document.getElementById('user-badge').classList.add('hidden');
-            document.getElementById('logout-btn').classList.add('hidden');
-            showScreen('screen-auth');
-            document.getElementById('auth-form').reset();
-        }
-
-        // Prompt for Master Admin PIN - WORKS NOW (WITHOUT FORCED OVERRIDE)
-        function promptMasterAdminPIN() {
-            // Use the stored master PIN (default 1234)
-            const expectedPin = appState.masterPin;
-            const pin = prompt('أدخل رمز المدير العام الرئيسي:', '');
-            
-            // FIX: Proper comparison with stored PIN - NO FORCED override
-            if (pin === expectedPin) {
-                showMasterAdminDashboard();
-            } else if (pin !== null && pin !== '') {
-                alert('رمز المدير العام الرئيسي غير صحيح. الرمز الافتراضي هو: 1234');
-            }
-        }
-
-        // Show Master Admin Dashboard - ONLY master admin can access this
-        function showMasterAdminDashboard() {
-            // Populate user list from system
-            const usersList = document.getElementById('users-roles-list');
-            usersList.innerHTML = '';
-            
-            appState.users.forEach(user => {
-                // Determine status display
-                const statusClass = user.status === 'pending' ? 'text-rose-400' : 'text-emerald-400';
-                const statusText = user.status === 'pending' ? 'منتظر الموافقة' : '已审';
-                
-                // Determine if this user can be made admin
-                const canMakeAdmin = user.status === 'approved' && !user.isAdmin;
-                
-                const userItem = document.createElement('div');
-                userItem.className = 'p-3 rounded-xl bg-slate-800/50 border border-slate-700/50 mb-2';
-                userItem.innerHTML = `
-                    <div class="font-bold text-slate-200">${user.name}</div>
-                    <div class="text-xs ${statusClass}">${user.phone} - ${statusText}</div>
-                    ${!user.isAdmin ? `
-                        <div class="text-xs text-indigo-400 mt-1">PIN: ${user.pin}</div>
-                    ` : ''}
-                    <div class="mt-2 flex gap-2">
-                        ${!user.isAdmin && user.status === 'approved' ? `
-                            <button onclick="makeUserAdmin(${user.id})" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2 py-1 rounded text-xs-xs">تعيين كأدمن</button>
-                        ` : ''}
-                        ${user.status === 'pending' ? `
-                            <button onclick="approveUser(${user.id})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-1 rounded text-xs">موافقة</button>
-                            <button onclick="rejectUser(${user.id})" class="bg-rose-600 hover:bg-rose-500 text-white px-2 py-1 rounded text-xs">رفض</button>
-                        ` : ''}
-                    </div>
-                `;
-                usersList.appendChild(userItem);
-            });
-            
-            // Set time window inputs (use defaults if not set)
-            document.getElementById('time-start').value = appState.timeWindow.start;
-            document.getElementById('time-end').value = appState.timeWindow.end;
-            
-            // Show the admin controls card
-            const adminCard = document.getElementById('master-admin-controls-card');
-            adminCard.classList.remove('hidden');
-            
-            // Show dashboard
-            switchTab('dashboard');
-        }
-
-        // Make user admin - ONLY master admin can do this, and only for approved users
-        function makeUserAdmin(userId) {
-            const user = appState.users.find(u => u.id === userId);
-            if (!user) return;
-            
-            // CRITICAL: Only set isAdmin to true for approved users
-            // This is the control that prevents regular users from becoming admin automatically
-            if (user.status === 'approved') {
-                user.isAdmin = true;
-                saveState();
-                alert('تم تعيين ' + user.name + ' كأدمن بنجاح');
-                showMasterAdminDashboard(); // Refresh
-            } else {
-                alert('يمكن تعيين الأدمن فقط للمستخدمين المعتمدين (Status: Approved). المستخدمونPending لا يمكنهم becoming admin.');
-            }
-        }
-
-        // Approve user
-        function approveUser(userId) {
-            const user = appState.users.find(u => u.id === userId);
-            if (!user) return;
-            user.status = 'approved';
-            saveState();
-            alert('تم اعتماد المستخدم بنجاح');
-            showMasterAdminDashboard(); // Refresh
-        }
-
-        // Reject user
-        function rejectUser(userId) {
-            if (confirm('هل تريد إلغاء إنشاء هذا الحساب؟')) {
-                appState.users = appState.users.filter(u => u.id !== userId);
-                saveState();
-                alert('تم إلغاء إنشاء الحساب');
-                showMasterAdminDashboard(); // Refresh
-            }
-        }
-
-        // Save time window
-        function saveTimeWindow() {
-            const start = document.getElementById('time-start').value;
-            const end = document.getElementById('time-end').value;
-            if (start && end) {
-                appState.timeWindow.start = start;
-                appState.timeWindow.end = end;
-                saveState();
-                alert('تم حفظ توقيت الطلب بنجاح');
-            } else {
-                alert('الرجاء إدخال توقيت البداية والنهاية');
-            }
-        }
-
-        // Save Master PIN
-        function saveMasterPIN() {
-            const newPin = prompt('أدخل الرمز السري الجديد للماستر (4 أرقام minimum):', '');
-            if (newPin && newPin.length >= 4) {
-                appState.masterPin = newPin;
-                saveState();
-                alert('تم تغيير رمز المدير العام الرئيسي بنجاح');
-            } else {
-                alert('الرجاء إدخال PIN مكون من على الأقل 4 أرقام');
-            }
-        }
-
-        // Add new employee
-        function addNewEmployee() {
-            const name = document.getElementById('new-emp-name').value.trim();
-            const phone = document.getElementById('new-emp-phone').value.trim();
-            const pin = document.getElementById('new-emp-pin').value.trim();
-            const isAdmin = document.getElementById('new-emp-isadmin').checked;
-
-            if (!name || !phone || !pin) {
-                alert('الرجاء تعبئة جميع الحقول');
-                return;
-            }
-
-            const newEmployee = {
-                id: Date.now(),
-                name: name,
-                phone: phone,
-                pin: pin,
-                isAdmin: isAdmin, // Master admin chooses if this employee starts as admin
-                status: 'approved' // New employees added by master start as approved
-            };
-
-            appState.users.push(newEmployee);
-            saveState();
-            alert('تم إضافة الموظف بنجاح');
-            
-            const modal = document.getElementById('item-modal');
-            if (modal) modal.classList.add('hidden');
-            
-            showMasterAdminDashboard(); // Refresh
-        }
-
-        // Save employee PIN
-        function saveEmployeePIN() {
-            const newPin = document.getElementById('emp-new-pin').value.trim();
-            if (!appState.currentUser) return;
-            if (newPin && newPin.length === 4) {
-                appState.currentUser.pin = newPin;
-                saveState();
-                alert('تم تغيير PIN بنجاح');
-                
-                const personalSummary = document.getElementById('personal-summary');
-                if (personalSummary) {
-                    personalSummary.classList.remove('hidden');
-                    document.getElementById('saved-order-details').innerHTML = `<div>رقمك السري تم تحديثه إلى: ${newPin}</div>`;
-                }
-                document.getElementById('emp-new-pin').value = '';
-            } else {
-                alert('الرجاء إدخال PIN مكون من 4 أرقام');
-            }
-        }
-
-        // Open add item modal - ONLY for master admin
-        function openAddItemModal() {
-            // Only master admin (isAdmin = true) can add items
-            if (!appState.currentUser) { alert('يجب تسجيل الدخول first'); return; }
-            if (appState.currentUser.isAdmin) {
-                const modal = document.getElementById('item-modal');
-                modal.classList.remove('hidden');
-            } else {
-                alert('يجب أن تكون أدmin لإضافة أصناف');
-            }
-        }
-
-        // Close add item modal
-        function closeAddItemModal() {
-            const modal = document.getElementById('item-modal');
-            if (modal) modal.classList.add('hidden');
-        }
-
-        // Send WhatsApp reminder
-        function sendWhatsAppReminder() {
-            if (!appState.currentUser) { alert('يجب تسجيل الدخول first'); return; }
-            const phone = appState.currentUser.phone;
-            const message = `مرحباً ${appState.currentUser.name}، تذكير بطلب الفطار اليوم من كيرومينا Computer Systems.`;
-            const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-            window.open(whatsappUrl, '_blank');
-        }
-
-        // Initial setup
-        document.addEventListener('DOMContentLoaded', function() {
-            // Always start with auth screen and fresh state
-            appState.masterPin = '1234'; // Reset PIN to default
-            appState.users = []; // Reset users - fresh start, no users exist yet
-            appState.currentUser = null;
-            appState.timeWindow = {
-                start: '07:00',
-                end: '10:00'
-            };
-            
-            // Show auth screen - master admin login first, then add employees
-            showScreen('screen-auth');
-        });
-    </script>
+render();
+if (auth) call('state', {});
+</script>
 </body>
 </html>
